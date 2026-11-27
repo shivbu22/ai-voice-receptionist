@@ -585,6 +585,11 @@ def widget():
     return FileResponse(os.path.join(BASE, "widget.html"))
 
 
+@app.get("/dashboard")
+def dashboard():
+    return FileResponse(os.path.join(BASE, "web", "dashboard.html"))
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8765)

@@ -102,6 +102,19 @@ The receptionist's identity comes from `business.json`, not from code:
 | `GET /api/appointments` | All booked appointments (owner view) |
 | `GET /api/metrics` | Turn count, per-tool call counts, fallback count, average total latency |
 | `GET /` | The mic widget |
+| `GET /dashboard` | The owner dashboard (see below) |
+
+### Owner dashboard
+
+Open `http://127.0.0.1:8765/dashboard` while the server is running. It is a
+single static page (`web/dashboard.html`, no build step) that reads the
+owner endpoints above and shows the business name, calls handled, leads
+captured, appointments booked and the fallback rate, with pill tabs to
+switch between the leads and appointments tables and a circular refresh
+button. Empty states are honest — a business with no bookings yet sees
+"No appointments yet", not sample data.
+
+![Owner dashboard](docs/dashboard.png)
 
 ### Sessions (multi-turn)
 
@@ -153,6 +166,8 @@ checks (real models) and are unchanged from v1.
 - `server.py` — FastAPI app (see API table above).
 - `business.json` — per-business configuration (see above).
 - `widget.html` — mic-button demo page.
+- `web/dashboard.html` — owner dashboard page, served at `/dashboard`.
+- `docs/dashboard.png` — screenshot of the owner dashboard.
 - `tests/` — pytest suite (mocked pipeline, no live models needed).
 - `TESTING.md` — error + testing checklist.
 - `e2e_test.py` — live end-to-end test (synthesizes a caller with Piper,
