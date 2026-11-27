@@ -3,3 +3,6 @@ models/
 leads.json
 *.wav
 __pycache__/
+appointments.json
+metrics.json
+.pytest_cache/
