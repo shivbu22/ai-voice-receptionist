@@ -460,7 +460,7 @@ def error_response(status: int, code: str, message: str) -> JSONResponse:
 
 
 @app.post("/api/turn")
-async def voice_turn(audio: UploadFile = File(...),
+async def voice_turn(audio: UploadFile | None = File(default=None),
                      session_id: str | None = Form(default=None)):
     """One full voice turn: audio in -> transcript -> reply (+ tool) -> audio out.
 
@@ -469,6 +469,8 @@ async def voice_turn(audio: UploadFile = File(...),
     and `session_id` fields.
     """
     t_all = time.time()
+    if audio is None:
+        return error_response(400, "missing_audio", "No audio file was provided.")
     raw = await audio.read()
 
     if not raw:

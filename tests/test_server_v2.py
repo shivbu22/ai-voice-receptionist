@@ -357,6 +357,16 @@ class TestTurnAPI:
         assert set(body.keys()) == {"error"}
         assert set(body["error"].keys()) == {"code", "message"}
 
+    def test_missing_audio_field_structured_400(self, client, mock_pipeline):
+        # No audio file part at all: must be the app's structured error
+        # (400 / missing_audio), not FastAPI's default 422 body.
+        r = client.post("/api/turn", data={})
+        assert r.status_code == 400
+        body = r.json()
+        assert set(body.keys()) == {"error"}
+        assert body["error"]["code"] == "missing_audio"
+        assert body["error"]["message"]
+
 
 # ---------------------------------------------------------------------------
 # Owner endpoints + health
