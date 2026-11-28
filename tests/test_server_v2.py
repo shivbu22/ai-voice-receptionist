@@ -147,6 +147,44 @@ class TestRunTool:
         assert result["ok"] is False
         assert server.read_json_list(server.APPTS_FILE) == []
 
+    def test_capture_lead_ungrounded_phone_rejected(self):
+        # The model invents a valid-looking number the caller never said:
+        # with conversation context supplied, it must NOT be saved.
+        result = server.run_tool(
+            "capture_lead",
+            {"name": "Asha", "phone": "1234567890", "interest": "website"},
+            "hello", context_text="Hi, I need a website for my shop")
+        assert result["ok"] is False
+        assert result["error"] == "phone_not_in_conversation"
+        assert server.read_json_list(server.LEADS_FILE) == []
+
+    def test_capture_lead_grounded_spaced_digits_accepted(self):
+        result = server.run_tool(
+            "capture_lead",
+            {"name": "Asha", "phone": "9876543210", "interest": "website"},
+            "hello", context_text="My number is 9 8 7 6 5 4 3 2 1 0")
+        assert result["ok"] is True
+        assert len(server.read_json_list(server.LEADS_FILE)) == 1
+
+    def test_capture_lead_grounded_number_words_accepted(self):
+        result = server.run_tool(
+            "capture_lead",
+            {"name": "Asha", "phone": "9876543210", "interest": "website"},
+            "hello",
+            context_text="nine eight seven six five four three two one zero")
+        assert result["ok"] is True
+        assert len(server.read_json_list(server.LEADS_FILE)) == 1
+
+    def test_book_appointment_past_date_rejected(self):
+        result = server.run_tool(
+            "book_appointment",
+            {"name": "Ravi", "phone": "9876543210",
+             "when": "2023-10-05T17:00:00", "topic": "haircut"},
+            "book me", context_text="My number is 98765 43210")
+        assert result["ok"] is False
+        assert result["error"] == "appointment_in_past"
+        assert server.read_json_list(server.APPTS_FILE) == []
+
     def test_handoff_needs_no_validation(self):
         result = server.run_tool("handoff_to_owner", {"reason": "angry"}, "human please")
         assert result["ok"] is True
@@ -255,6 +293,8 @@ class TestTurnAPI:
             assert key in body
 
     def test_tool_call_turn(self, client, mock_pipeline):
+        mock_pipeline["transcript"] = (
+            "I need a website for my shop. My number is 98765 43210.")
         mock_pipeline["llm"] = json.dumps({
             "tool": "capture_lead",
             "args": {"name": "Asha", "phone": "+91 98765 43210",
@@ -267,6 +307,22 @@ class TestTurnAPI:
         assert body["tool"]["ok"] is True
         rows = server.read_json_list(server.LEADS_FILE)
         assert len(rows) == 1 and rows[0]["phone"] == "9876543210"
+
+    def test_tool_call_invented_phone_rejected(self, client, mock_pipeline):
+        # Default mock transcript never states a number; the mock LLM
+        # invents one anyway (the real 1.5B failure mode). The guardrail
+        # must reject it and save nothing.
+        mock_pipeline["llm"] = json.dumps({
+            "tool": "capture_lead",
+            "args": {"name": "Asha", "phone": "1234567890",
+                     "interest": "website"},
+        })
+        r = post_turn(client)
+        body = r.json()
+        assert r.status_code == 200
+        assert body["tool"]["name"] == "capture_lead"
+        assert body["tool"]["ok"] is False
+        assert server.read_json_list(server.LEADS_FILE) == []
 
     def test_tool_call_invalid_phone_reasks(self, client, mock_pipeline):
         mock_pipeline["llm"] = json.dumps({
@@ -382,6 +438,7 @@ class TestOwnerEndpoints:
 
     def test_leads_empty_then_populated(self, client, mock_pipeline):
         assert client.get("/api/leads").json()["count"] == 0
+        mock_pipeline["transcript"] = "My number is 98765 43210."
         mock_pipeline["llm"] = json.dumps({
             "tool": "capture_lead",
             "args": {"name": "Asha", "phone": "9876543210", "interest": "CRM"},
@@ -392,6 +449,7 @@ class TestOwnerEndpoints:
         assert body["leads"][0]["name"] == "Asha"
 
     def test_appointments_endpoint(self, client, mock_pipeline):
+        mock_pipeline["transcript"] = "Book me in. My number is 98765 43210."
         mock_pipeline["llm"] = json.dumps({
             "tool": "book_appointment",
             "args": {"name": "Ravi", "phone": "9876543210",
@@ -403,6 +461,7 @@ class TestOwnerEndpoints:
         assert body["appointments"][0]["when"] == "Monday 10am"
 
     def test_metrics_counts_turns_tools_fallbacks(self, client, mock_pipeline):
+        mock_pipeline["transcript"] = "Hi, my number is 98765 43210."
         post_turn(client)  # plain turn
         mock_pipeline["llm"] = json.dumps({
             "tool": "capture_lead",

@@ -321,7 +321,46 @@ def _reask_missing(name, phone_norm):
             "The one I heard doesn't look complete.")
 
 
-def run_tool(name: str, args: dict, transcript: str):
+_NUMBER_WORDS = {
+    "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3",
+    "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8",
+    "nine": "9",
+}
+
+
+def _digit_stream(text: str) -> str:
+    """Every digit in the text, with spoken number words turned into digits.
+
+    Callers state numbers as digit groups ("99. 99. 99."), spaced digits
+    ("9 8 7 6...") or words ("nine eight seven...") — all three collapse
+    to the same digit stream here.
+    """
+    lowered = re.sub(r"[^a-z0-9]+", " ", (text or "").lower())
+    tokens = [_NUMBER_WORDS.get(tok, tok) for tok in lowered.split()]
+    return re.sub(r"\D", "", " ".join(tokens))
+
+
+def _phone_grounded(phone: str, context_text: str) -> bool:
+    """True only if the caller actually said this number in the conversation."""
+    return phone in _digit_stream(context_text)
+
+
+def _parse_when_date(when: str):
+    """Parse an ISO date/datetime the model produced, else None (free text)."""
+    text = (when or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+    except ValueError:
+        pass
+    try:
+        return datetime.strptime(text[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def run_tool(name: str, args: dict, transcript: str, context_text: str = None):
     ts = datetime.now(timezone.utc).isoformat()
     if name in ("capture_lead", "book_appointment"):
         caller = (args.get("name") or "").strip()
@@ -330,6 +369,18 @@ def run_tool(name: str, args: dict, transcript: str):
             return {"ok": False,
                     "error": "missing_name" if not caller else "invalid_phone",
                     "say": _reask_missing(caller, phone)}
+        if context_text is not None and not _phone_grounded(phone, context_text):
+            # The model produced a number the caller never said (the 1.5B
+            # model invents valid-looking numbers). Never save it — re-ask.
+            return {"ok": False, "error": "phone_not_in_conversation",
+                    "say": "I want to save the right number for you. "
+                           "Could you tell me your 10-digit mobile number, please?"}
+        if name == "book_appointment":
+            when_date = _parse_when_date(str(args.get("when", "")))
+            if when_date is not None and when_date < datetime.now(timezone.utc).date():
+                return {"ok": False, "error": "appointment_in_past",
+                        "say": "That date looks like it has already passed. "
+                               "Could you confirm which day you'd like to book?"}
         if name == "capture_lead":
             append_json(LEADS_FILE, {"ts": ts, "name": caller,
                                      "phone": phone,
@@ -519,7 +570,10 @@ async def voice_turn(audio: UploadFile | None = File(default=None),
             tool = parse_tool_call(raw_reply)
             if tool:
                 name, targs = tool
-                result = run_tool(name, targs, transcript)
+                context_text = " ".join(
+                    m["content"] for m in messages if m["role"] == "user")
+                result = run_tool(name, targs, transcript,
+                                  context_text=context_text)
                 reply_text = result["say"]
                 tool_info = {"name": name, "args": targs, "ok": result["ok"]}
             else:
