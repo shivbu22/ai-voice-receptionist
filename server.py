@@ -44,7 +44,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 LLM_API_URL = os.environ.get("LLM_API_URL", "http://127.0.0.1:11435/v1").rstrip("/")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5-1.5b")
 PIPER_MODEL = os.path.join(BASE, "models", "piper", "en_US-amy-medium.onnx")
-WHISPER_MODEL = os.path.join(BASE, "models", "whisper-tiny")
+WHISPER_MODEL = os.environ.get(
+    "WHISPER_MODEL", os.path.join(BASE, "models", "whisper-small"))
 LEADS_FILE = os.path.join(BASE, "leads.json")
 APPTS_FILE = os.path.join(BASE, "appointments.json")
 METRICS_FILE = os.path.join(BASE, "metrics.json")
@@ -184,7 +185,8 @@ def transcribe(wav_bytes: bytes) -> str:
         path = f.name
     try:
         language = (BUSINESS.get("language") or "en").strip() or "en"
-        segments, _info = model.transcribe(path, beam_size=1, language=language)
+        segments, _info = model.transcribe(path, beam_size=5, language=language,
+                                           vad_filter=True)
         return " ".join(s.text.strip() for s in segments).strip()
     finally:
         os.unlink(path)
