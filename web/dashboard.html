@@ -11,7 +11,7 @@
     --panel-2: #1e2025;       /* raised strip */
     --seam: #2b2d33;          /* hairline seams between desk sections */
     --ink: #e8e6df;           /* warm off-white print */
-    --muted: #8f8c82;
+    --muted: #a19d92;         /* lifted one step in round 2 — small print must clear AA on the panel */
     --signal: #2ee06f;        /* ONE accent: signal green */
     --signal-dim: #14532d;
     --alert: #e05252;
@@ -78,11 +78,11 @@
     margin: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .sub { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; max-width: 52ch; }
   .sub .who { color: var(--ink); }
   .mast-side {
     flex: none;
-    display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 14px;
     padding: 16px 18px;
     border-left: 1px solid var(--seam);
   }
@@ -126,19 +126,25 @@
   }
   .wave-head .live-word { color: var(--signal); }
   #wave {
-    display: flex; align-items: flex-end; gap: 3px;
+    display: flex; align-items: stretch; gap: 3px;
     height: 64px;
     cursor: crosshair;
+    touch-action: none;
   }
+  /* Bars are full-height and scale on the compositor — animating height
+     forced a flex relayout of all 56 bars every frame (round-1 jank). */
   #wave .bar {
     flex: 1 1 0;
     min-width: 2px;
     background: var(--signal);
     opacity: 0.85;
-    height: 20%;
-    transition: height 90ms ease-out;
+    height: 100%;
+    transform: scaleY(0.2);
+    transform-origin: 50% 100%;
   }
   #wave .bar.hot { opacity: 1; }
+  ::selection { background: var(--signal-dim); color: var(--ink); }
+  a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
   /* ---------- Counter bank: mixing-desk readouts ---------- */
   .bank {
@@ -170,7 +176,7 @@
 
   /* ---------- Channel switches (tabs) ---------- */
   .switches {
-    display: flex; gap: 10px; margin: 30px 0 0; align-items: center;
+    display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; align-items: center;
   }
   .switch {
     position: relative;
@@ -202,6 +208,11 @@
     border: 1px solid var(--seam);
     border-radius: 3px;
     padding: 6px 22px 10px;
+    min-height: 132px;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
   }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th {
@@ -213,24 +224,43 @@
     border-bottom: 1px solid var(--seam);
   }
   td {
-    padding: 12px 14px 12px 0;
+    padding: 11px 14px 11px 0;
     border-bottom: 1px solid #222329;
     vertical-align: top;
+    line-height: 1.45;
   }
+  tbody tr { transition: background 120ms ease-out; }
+  tbody tr:hover { background: var(--panel-2); }
   tr:last-child td { border-bottom: none; }
-  td.idx { color: var(--signal); font-size: 12px; width: 44px; }
-  td.when, td.phone { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
-  td.name { color: var(--ink); }
-  .empty { padding: 34px 0; color: var(--muted); font-size: 13px; }
-  .empty b { color: var(--signal); font-weight: 400; }
+  td.idx { color: var(--signal); font-size: 12px; width: 40px; }
+  td.when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; width: 168px; }
+  td.phone { white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; width: 148px; letter-spacing: 0.02em; }
+  td.name { color: var(--ink); font-weight: 600; }
+  td.detail { color: var(--muted); }
+  /* Empty tape: a labelled blank reel, not a blank div */
+  .empty {
+    margin: 16px 0 8px;
+    border: 1px dashed var(--seam);
+    padding: 26px 20px 24px;
+    text-align: center;
+    color: var(--muted); font-size: 13px;
+  }
+  .empty .stamp {
+    display: inline-block;
+    border: 1px solid var(--signal-dim); color: var(--signal);
+    font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+    padding: 5px 12px 5px calc(12px + 0.3em);
+    margin-bottom: 12px;
+  }
+  .empty p { margin: 0 auto; max-width: 44ch; }
 
-  .status { color: var(--muted); font-size: 12px; margin-top: 16px; min-height: 19px; letter-spacing: 0.06em; }
+  .status { color: var(--muted); font-size: 12px; margin-top: 12px; min-height: 19px; letter-spacing: 0.06em; }
   .status::before { content: "▸ "; color: var(--signal); }
   .status.error { color: var(--alert); }
   .status.error::before { color: var(--alert); }
 
   footer.desk-foot {
-    margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--seam);
+    margin-top: 34px; padding-top: 14px; border-top: 1px solid var(--seam);
     display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
   }
@@ -239,20 +269,63 @@
 
   @media (max-width: 720px) {
     .wrap { padding: 16px 12px 48px; }
-    .masthead { flex-wrap: wrap; }
-    .mast-side { border-left: none; border-top: 1px solid var(--seam); width: 100%; flex-direction: row; align-items: center; }
+    /* The desk stacks as furniture, not wreckage: ON AIR becomes a
+       horizontal strip across the top instead of a tall slab eating
+       a third of the width. */
+    .masthead { flex-direction: column; }
+    .onair {
+      flex-direction: row; justify-content: flex-start; gap: 10px;
+      padding: 10px 18px;
+      border-right: none; border-bottom: 1px solid var(--seam);
+    }
+    .mast-main { padding: 16px 18px 14px; }
+    h1 { white-space: normal; overflow: visible; text-overflow: clip; font-size: clamp(28px, 9vw, 40px); }
+    .mast-side {
+      border-left: none; border-top: 1px solid var(--seam); width: 100%;
+      flex-direction: row; align-items: center; justify-content: space-between;
+      padding: 12px 18px;
+    }
     .clock small { text-align: left; }
+    #wave { height: 48px; }
     .bank { grid-template-columns: repeat(2, 1fr); }
+    .channel { padding: 16px 16px 14px; }
     .channel:nth-child(3) { border-left: none; }
     .channel:nth-child(n+3) { border-top: 1px solid var(--seam); }
-    .num { font-size: 40px; }
-    .logbox { padding: 4px 14px 8px; overflow-x: auto; }
+    .ch-label { letter-spacing: 0.16em; flex-wrap: wrap; row-gap: 2px; }
+    .num { font-size: 38px; }
+    .logbox { padding: 4px 14px 8px; min-height: 0; }
     .switches .hint { display: none; }
+    .switch { flex: 1 1 auto; }
+  }
+
+  /* Tape log reflow: under 600px each row becomes a labelled tape
+     entry — no sideways scrolling, no amputated columns. */
+  @media (max-width: 600px) {
+    table, tbody, tr, td { display: block; width: auto; }
+    thead { display: none; }
+    tbody tr { padding: 8px 0 10px; border-bottom: 1px solid var(--seam); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: none; }
+    td {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 18px;
+      padding: 5px 0; border-bottom: 1px dashed #222329;
+      text-align: right;
+    }
+    td:last-child { border-bottom: none; }
+    td::before {
+      content: attr(data-label);
+      flex: none;
+      font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--muted); padding-top: 2px; text-align: left;
+    }
+    td.idx { width: auto; }
+    td.when, td.phone { width: auto; white-space: normal; }
+    td.detail { max-width: 62%; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .onair .lamp { animation: none; }
-    #wave .bar { transition: none; }
+    tbody tr { transition: none; }
     .refresh.spinning svg { animation-duration: 1.6s; }
   }
 </style>
@@ -309,13 +382,13 @@
     </div>
   </section>
 
-  <nav class="switches" aria-label="Records">
-    <button class="switch active" id="tabLeads" type="button">Leads<span class="count" id="leadsCount"></span></button>
-    <button class="switch" id="tabAppts" type="button">Appointments<span class="count" id="apptsCount"></span></button>
+  <nav class="switches" role="tablist" aria-label="Records">
+    <button class="switch active" id="tabLeads" type="button" role="tab" aria-selected="true">Leads<span class="count" id="leadsCount"></span></button>
+    <button class="switch" id="tabAppts" type="button" role="tab" aria-selected="false">Appointments<span class="count" id="apptsCount"></span></button>
     <span class="hint">Tape log below</span>
   </nav>
 
-  <section class="logbox">
+  <section class="logbox" aria-label="Tape log">
     <div id="tableArea"></div>
   </section>
   <div class="status" id="status"></div>
@@ -354,7 +427,7 @@ const base = [];
     // Deterministic tape-like pattern (no random flicker on reload)
     const v = 0.24 + 0.62 * Math.abs(Math.sin(i * 0.55) * 0.6 + Math.sin(i * 0.17) * 0.4);
     base.push(v);
-    b.style.height = (v * 100).toFixed(1) + "%";
+    b.style.transform = "scaleY(" + v.toFixed(3) + ")";
     waveEl.appendChild(b);
     bars.push(b);
   }
@@ -370,28 +443,43 @@ waveEl.addEventListener("pointerleave", () => {
   $("waveState").textContent = "Standby";
 });
 if (!reduced) {
+  /* Perf discipline (round 2): transform-only updates on the compositor,
+     writes skipped when the value barely moved, and the loop sleeps
+     while the tab is hidden or the bridge is scrolled off-screen. */
+  let waveVisible = true;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((es) => { waveVisible = es[0].isIntersecting; }, { threshold: 0.05 }).observe(waveEl);
+  }
+  const lastV = new Array(BARS).fill(-1);
   (function animateWave(t) {
+    requestAnimationFrame(animateWave);
+    if (document.hidden || !waveVisible) return;
     const time = (t || 0) / 1000;
+    const centre = pointerX >= 0 ? pointerX * (BARS - 1) : -1;
     for (let i = 0; i < BARS; i++) {
       let v = base[i] * (0.82 + 0.18 * Math.sin(time * 1.4 + i * 0.45));
-      if (pointerX >= 0) {
-        const centre = pointerX * (BARS - 1);
+      if (centre >= 0) {
         const dist = Math.abs(i - centre);
         v += Math.max(0, 1 - dist / 7) * 0.55;
         bars[i].classList.toggle("hot", dist < 3.5);
-      } else {
+      } else if (bars[i].classList.contains("hot")) {
         bars[i].classList.remove("hot");
       }
-      bars[i].style.height = Math.min(100, v * 100).toFixed(1) + "%";
+      v = Math.min(1, v);
+      if (Math.abs(v - lastV[i]) > 0.004) {
+        lastV[i] = v;
+        bars[i].style.transform = "scaleY(" + v.toFixed(3) + ")";
+      }
     }
-    requestAnimationFrame(animateWave);
   })(0);
 }
 
-/* Counter roll-up — readouts settle like a desk counter, fast (<700ms) */
+/* Counter roll-up — readouts settle like a desk counter, fast (<700ms).
+   First load only: on refresh the new figure lands instantly, no re-roll. */
+let firstLoad = true;
 function rollUp(el, target, suffix) {
   suffix = suffix || "";
-  if (reduced || typeof target !== "number" || isNaN(target)) {
+  if (!firstLoad || reduced || typeof target !== "number" || isNaN(target)) {
     el.textContent = target + suffix;
     return;
   }
@@ -419,28 +507,37 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+/* Indian mobiles read in fives on the tape: 98765 43210.
+   Display only — the stored number is never altered. */
+function fmtPhone(p) {
+  const d = String(p == null ? "" : p).replace(/\D/g, "");
+  if (d.length === 10) return d.slice(0, 5) + " " + d.slice(5);
+  if (d.length === 12 && d.startsWith("91")) return "+91 " + d.slice(2, 7) + " " + d.slice(7);
+  return p;
+}
+
 function renderTable() {
   const area = $("tableArea");
   if (state.view === "leads") {
     if (!state.leads.length) {
-      area.innerHTML = '<div class="empty"><b>Silence on the tape.</b> No leads yet — when a caller leaves their details, the entry is logged here.</div>';
+      area.innerHTML = '<div class="empty"><span class="stamp">Tape empty</span><p>Silence on the tape. No leads yet — when a caller leaves their details, the entry is logged here.</p></div>';
       return;
     }
     const rows = state.leads.slice().reverse().map((l, i) =>
-      `<tr><td class="idx">${String(state.leads.length - i).padStart(2, "0")}</td>` +
-      `<td class="when">${esc(fmtWhen(l.ts))}</td><td class="name">${esc(l.name)}</td>` +
-      `<td class="phone">${esc(l.phone)}</td><td>${esc(l.interest)}</td></tr>`).join("");
-    area.innerHTML = `<table><thead><tr><th>#</th><th>When</th><th>Name</th><th>Phone</th><th>Interest</th></tr></thead><tbody>${rows}</tbody></table>`;
+      `<tr><td class="idx" data-label="#">${String(state.leads.length - i).padStart(2, "0")}</td>` +
+      `<td class="when" data-label="When">${esc(fmtWhen(l.ts))}</td><td class="name" data-label="Name">${esc(l.name)}</td>` +
+      `<td class="phone" data-label="Phone">${esc(fmtPhone(l.phone))}</td><td class="detail" data-label="Interest">${esc(l.interest)}</td></tr>`).join("");
+    area.innerHTML = `<table><caption class="sr-only">Leads captured by the voice receptionist</caption><thead><tr><th>#</th><th>When</th><th>Name</th><th>Phone</th><th>Interest</th></tr></thead><tbody>${rows}</tbody></table>`;
   } else {
     if (!state.appointments.length) {
-      area.innerHTML = '<div class="empty"><b>Nothing booked.</b> No appointments yet — bookings Maya makes are logged here.</div>';
+      area.innerHTML = '<div class="empty"><span class="stamp">Tape empty</span><p>Nothing booked. No appointments yet — bookings Maya makes are logged here.</p></div>';
       return;
     }
     const rows = state.appointments.slice().reverse().map((a, i) =>
-      `<tr><td class="idx">${String(state.appointments.length - i).padStart(2, "0")}</td>` +
-      `<td class="when">${esc(fmtWhen(a.ts))}</td><td class="name">${esc(a.name)}</td>` +
-      `<td class="phone">${esc(a.phone)}</td><td>${esc(a.when)}</td><td>${esc(a.topic)}</td></tr>`).join("");
-    area.innerHTML = `<table><thead><tr><th>#</th><th>Received</th><th>Name</th><th>Phone</th><th>Booked for</th><th>Topic</th></tr></thead><tbody>${rows}</tbody></table>`;
+      `<tr><td class="idx" data-label="#">${String(state.appointments.length - i).padStart(2, "0")}</td>` +
+      `<td class="when" data-label="Received">${esc(fmtWhen(a.ts))}</td><td class="name" data-label="Name">${esc(a.name)}</td>` +
+      `<td class="phone" data-label="Phone">${esc(fmtPhone(a.phone))}</td><td data-label="Booked for">${esc(a.when)}</td><td class="detail" data-label="Topic">${esc(a.topic)}</td></tr>`).join("");
+    area.innerHTML = `<table><caption class="sr-only">Appointments booked by the voice receptionist</caption><thead><tr><th>#</th><th>Received</th><th>Name</th><th>Phone</th><th>Booked for</th><th>Topic</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 }
 
@@ -448,6 +545,8 @@ function setView(view) {
   state.view = view;
   $("tabLeads").classList.toggle("active", view === "leads");
   $("tabAppts").classList.toggle("active", view === "appointments");
+  $("tabLeads").setAttribute("aria-selected", view === "leads" ? "true" : "false");
+  $("tabAppts").setAttribute("aria-selected", view === "appointments" ? "true" : "false");
   renderTable();
 }
 
@@ -490,13 +589,14 @@ async function load() {
     $("leadsCount").textContent = state.leads.length ? state.leads.length : "";
     $("apptsCount").textContent = state.appointments.length ? state.appointments.length : "";
 
-    status.textContent = "Desk updated " + new Date().toLocaleTimeString();
+    status.textContent = "Desk updated " + new Date().toLocaleTimeString("en-GB", { hour12: false });
     renderTable();
   } catch (err) {
     status.className = "status error";
     status.textContent = "Line down — could not load data from the server. Is the receptionist running?";
   } finally {
     btn.classList.remove("spinning");
+    firstLoad = false;
   }
 }
 
