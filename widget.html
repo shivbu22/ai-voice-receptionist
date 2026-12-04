@@ -3,26 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixalified Voice Receptionist — Demo</title>
+<title>Talkback — Pixalified Voice Receptionist</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
-  h1 { font-size: 22px; }
-  #micBtn { width: 120px; height: 120px; border-radius: 50%; border: none; font-size: 16px;
-            background: #2563eb; color: #fff; cursor: pointer; }
-  #micBtn.recording { background: #dc2626; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { transform: scale(1.06); } }
-  #status { margin: 16px 0; min-height: 24px; color: #555; }
-  .bubble { border: 1px solid #e5e5e5; border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
-  .you { background: #f3f4f6; } .maya { background: #eff6ff; }
-  .label { font-size: 12px; color: #888; margin-bottom: 4px; }
-  #lat { font-size: 12px; color: #888; }
+  :root {
+    --desk: #101114;
+    --panel: #17181c;
+    --panel-2: #1e2025;
+    --seam: #2b2d33;
+    --ink: #e8e6df;
+    --muted: #8f8c82;
+    --signal: #2ee06f;
+    --signal-dim: #14532d;
+    --alert: #e05252;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --grot: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--mono);
+    background: var(--desk); color: var(--ink);
+    max-width: 680px; margin: 0 auto; padding: 36px 20px 64px;
+    font-size: 14px; line-height: 1.55;
+  }
+  .kicker { font-size: 10.5px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .kicker b { color: var(--signal); font-weight: 400; }
+  h1 {
+    font-family: var(--grot); font-weight: 800; text-transform: uppercase;
+    font-size: clamp(26px, 5vw, 38px); letter-spacing: -0.015em; line-height: 0.98; margin: 0;
+  }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+
+  .desk {
+    margin-top: 26px; background: var(--panel);
+    border: 1px solid var(--seam); border-radius: 3px;
+    padding: 28px 24px; text-align: center;
+  }
+  /* Push-to-talk: a big round talkback key on the desk */
+  #micBtn {
+    width: 132px; height: 132px; border-radius: 50%;
+    border: 2px solid var(--seam); border-bottom: 5px solid var(--seam);
+    background: var(--panel-2); color: var(--signal);
+    font-family: var(--mono); font-size: 15px; letter-spacing: 0.3em; padding-left: 0.3em;
+    cursor: pointer;
+  }
+  #micBtn:hover { border-color: var(--signal); }
+  #micBtn:active { transform: scale(0.97); }
+  #micBtn:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+  #micBtn.recording {
+    background: var(--signal); color: #0b1510; border-color: var(--signal-dim);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { transform: scale(1.05); } }
+  #status { margin: 18px 0 0; min-height: 22px; color: var(--muted); font-size: 12.5px; letter-spacing: 0.08em; }
+  #status::before { content: "▸ "; color: var(--signal); }
+
+  .bubble {
+    border: 1px solid var(--seam); border-radius: 2px;
+    background: var(--panel); padding: 12px 16px; margin: 10px 0; text-align: left;
+  }
+  .bubble.you { border-left: 3px solid var(--muted); }
+  .bubble.maya { border-left: 3px solid var(--signal); }
+  .label { font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .bubble.maya .label { color: var(--signal); }
+  #lat { font-size: 11.5px; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { #micBtn.recording { animation: none; } }
 </style>
 </head>
 <body>
-<h1>Talk to Maya — Pixalified AI Receptionist</h1>
-<p>Press the button, speak, press again to stop. Maya transcribes, thinks, and answers out loud.</p>
-<button id="micBtn">🎤 Speak</button>
-<div id="status">Idle.</div>
+<p class="kicker">Talkback · <b>Pixalified</b> · AI Voice Receptionist</p>
+<h1>Talk to Maya</h1>
+<p class="sub">Press the talk key, speak, press again to stop. Maya transcribes, thinks, and answers out loud.</p>
+
+<div class="desk">
+  <button id="micBtn">TALK</button>
+  <div id="status">Idle.</div>
+</div>
 <div id="log"></div>
 <div id="lat"></div>
 <script>
@@ -41,13 +96,13 @@ btn.onclick = async () => {
     rec.ondataavailable = e => chunks.push(e.data);
     rec.onstop = sendTurn;
     rec.start();
-    btn.classList.add('recording'); btn.textContent = '⏹ Stop';
+    btn.classList.add('recording'); btn.textContent = 'STOP';
     statusEl.textContent = 'Listening…';
   } catch (e) { statusEl.textContent = 'Microphone blocked: ' + e.message; }
 };
 
 async function sendTurn() {
-  btn.classList.remove('recording'); btn.textContent = '🎤 Speak';
+  btn.classList.remove('recording'); btn.textContent = 'TALK';
   statusEl.textContent = 'Thinking…';
   const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
   const fd = new FormData();

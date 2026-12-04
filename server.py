@@ -125,6 +125,12 @@ def build_system_prompt(business=None) -> str:
         "Tools: capture_lead(name,phone,interest), book_appointment(name,phone,when,topic), handoff_to_owner(reason)."
     )
     lines.append("Ask for name and phone before capture_lead/book_appointment. If they want a human, use handoff_to_owner.")
+    lines.append(
+        "If the caller wants to book, schedule or fix an appointment or meeting, use book_appointment, not capture_lead."
+    )
+    lines.append(
+        "Copy the caller's name and phone number exactly from their own words; never invent, guess or complete a phone number."
+    )
     return "\n".join(lines)
 
 
