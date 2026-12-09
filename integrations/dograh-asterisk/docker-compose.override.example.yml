@@ -1,0 +1,31 @@
+services:
+  api:
+    environment:
+      CLOUDFLARED_METRICS_URL: ""
+      BACKEND_API_ENDPOINT: "http://localhost:8000"
+    extra_hosts:
+      - "cloudflared:127.0.0.1"
+
+  asterisk:
+    image: andrius/asterisk:latest
+    container_name: dograh-asterisk-1
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      ASTERISK_TERMINAL_OPTS: "-n"
+    ports:
+      - "8088:8088"
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "16384-16404:16384-16404/udp"
+    volumes:
+      - ./asterisk/conf/ari.conf:/etc/asterisk/ari.conf
+      - ./asterisk/conf/http.conf:/etc/asterisk/http.conf
+      - ./asterisk/conf/websocket_client.conf:/etc/asterisk/websocket_client.conf
+      - ./asterisk/conf/pjsip.conf:/etc/asterisk/pjsip.conf
+      - ./asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf
+      - ./asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf
+      - ./asterisk/conf/modules.conf:/etc/asterisk/modules.conf
+    networks:
+      - app-network

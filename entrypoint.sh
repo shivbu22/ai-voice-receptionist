@@ -20,5 +20,6 @@ if [ ! -f "/app/models/piper/en_US-amy-medium.onnx" ]; then
   curl -sSL -o "/app/models/piper/en_US-amy-medium.onnx.json" "$PIPER_BASE/en_US-amy-medium.onnx.json"
 fi
 
+export WHISPER_MODEL="${WHISPER_MODEL:-/app/models/whisper-tiny}"
 echo "models ready, starting voice server ..."
 exec uvicorn server:app --host 0.0.0.0 --port 8765

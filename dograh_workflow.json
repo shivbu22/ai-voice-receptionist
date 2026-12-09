@@ -1,0 +1,208 @@
+{
+  "name": "Pixalified \u2014 Maya Voice Receptionist",
+  "description": "Dograh voice workflow for Pixalified (websites, automation, CRM)",
+  "nodes": [
+    {
+      "id": "1",
+      "type": "globalNode",
+      "position": {
+        "x": 80.0,
+        "y": 40.0
+      },
+      "data": {
+        "name": "Maya Reception Persona",
+        "prompt": "You are Maya, AI receptionist for Pixalified (websites, automation, CRM \u2014 a VelocitiQ Technologies venture). Opening hours: Mon-Sat 09:00-19:00 IST. Reply in under 35 words, warm and conversational. Never invent prices or phone numbers; copy caller details verbatim."
+      }
+    },
+    {
+      "id": "2",
+      "type": "startCall",
+      "position": {
+        "x": 80.0,
+        "y": 210.0
+      },
+      "data": {
+        "name": "Reception Greeting",
+        "greeting_type": "text",
+        "greeting": "Hello! Thank you for calling Pixalified. I'm Maya. How can I help you today?",
+        "allow_greeting_interrupt": true,
+        "allow_interrupt": true,
+        "add_global_prompt": true,
+        "prompt": "Greet the caller warmly, ask how you can help, and identify their intent."
+      }
+    },
+    {
+      "id": "3",
+      "type": "agentNode",
+      "position": {
+        "x": 380.0,
+        "y": 120.0
+      },
+      "data": {
+        "name": "Lead Capture",
+        "allow_interrupt": true,
+        "add_global_prompt": true,
+        "extraction_enabled": true,
+        "extraction_prompt": "Extract caller name, 10-digit Indian mobile number, and service interest.",
+        "extraction_variables": [
+          {
+            "name": "caller_name",
+            "type": "string",
+            "prompt": "Caller full name"
+          },
+          {
+            "name": "caller_phone",
+            "type": "string",
+            "prompt": "10-digit Indian mobile number"
+          },
+          {
+            "name": "interest",
+            "type": "string",
+            "prompt": "Requested service or product"
+          }
+        ],
+        "prompt": "Ask for the caller's name, 10-digit mobile number, and project requirement."
+      }
+    },
+    {
+      "id": "4",
+      "type": "agentNode",
+      "position": {
+        "x": 380.0,
+        "y": 310.0
+      },
+      "data": {
+        "name": "Appointment Booking",
+        "allow_interrupt": true,
+        "add_global_prompt": true,
+        "extraction_enabled": true,
+        "extraction_prompt": "Extract caller name, 10-digit phone, preferred date/time, and topic.",
+        "extraction_variables": [
+          {
+            "name": "caller_name",
+            "type": "string",
+            "prompt": "Caller full name"
+          },
+          {
+            "name": "caller_phone",
+            "type": "string",
+            "prompt": "10-digit Indian mobile number"
+          },
+          {
+            "name": "when",
+            "type": "string",
+            "prompt": "Requested appointment date and time"
+          },
+          {
+            "name": "topic",
+            "type": "string",
+            "prompt": "Meeting topic"
+          }
+        ],
+        "prompt": "Confirm a future date and time slot, caller name, and 10-digit mobile number."
+      }
+    },
+    {
+      "id": "5",
+      "type": "agentNode",
+      "position": {
+        "x": 380.0,
+        "y": 490.0
+      },
+      "data": {
+        "name": "Owner Handoff",
+        "allow_interrupt": true,
+        "add_global_prompt": true,
+        "prompt": "Acknowledge the urgency and flag an owner callback (the owner callback desk)."
+      }
+    },
+    {
+      "id": "6",
+      "type": "webhook",
+      "position": {
+        "x": 700.0,
+        "y": 210.0
+      },
+      "data": {
+        "name": "Receptionist Desk Sync",
+        "enabled": true,
+        "http_method": "POST",
+        "endpoint_url": "http://host.docker.internal:8765/api/dograh/webhook"
+      }
+    },
+    {
+      "id": "7",
+      "type": "endCall",
+      "position": {
+        "x": 960.0,
+        "y": 210.0
+      },
+      "data": {
+        "name": "Warm Closing",
+        "add_global_prompt": false,
+        "prompt": "Confirm next steps and thank the caller for reaching out to Pixalified."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "2-3",
+      "source": "2",
+      "target": "3",
+      "data": {
+        "label": "inquiry",
+        "condition": "Caller asks about services, pricing, or websites."
+      }
+    },
+    {
+      "id": "2-4",
+      "source": "2",
+      "target": "4",
+      "data": {
+        "label": "schedule",
+        "condition": "Caller wants to book or schedule an appointment."
+      }
+    },
+    {
+      "id": "2-5",
+      "source": "2",
+      "target": "5",
+      "data": {
+        "label": "human",
+        "condition": "Caller asks to speak to the owner or a human."
+      }
+    },
+    {
+      "id": "3-7",
+      "source": "3",
+      "target": "7",
+      "data": {
+        "label": "captured",
+        "condition": "Name and valid phone captured."
+      }
+    },
+    {
+      "id": "4-7",
+      "source": "4",
+      "target": "7",
+      "data": {
+        "label": "booked",
+        "condition": "Future slot and phone confirmed."
+      }
+    },
+    {
+      "id": "5-7",
+      "source": "5",
+      "target": "7",
+      "data": {
+        "label": "flagged",
+        "condition": "Owner callback flagged."
+      }
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  }
+}

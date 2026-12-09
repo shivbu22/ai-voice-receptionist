@@ -10,7 +10,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY server.py widget.html entrypoint.sh README.md ./
+COPY server.py dograh_bridge.py setup_models.py widget.html entrypoint.sh business.json README.md ./
+COPY web/ ./web/
 RUN chmod +x entrypoint.sh
 
 EXPOSE 8765

@@ -8,9 +8,11 @@ services:
       # llama-server (or Ollama) running on the Docker host.
       LLM_API_URL: ${LLM_API_URL:-http://host.docker.internal:11435/v1}
       LLM_MODEL: ${LLM_MODEL:-qwen2.5-1.5b}
+      WHISPER_MODEL: ${WHISPER_MODEL:-/app/models/whisper-tiny}
     volumes:
       # Persist downloaded STT/TTS models across restarts (~140 MB)
       - voice-models:/app/models
+      - ./business.json:/app/business.json:ro
 
   # Optional: run the LLM brain in Docker too (CPU).
   # Start with:  LLM_GGUF_PATH=/path/to/model.gguf docker compose --profile llm up
@@ -22,7 +24,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ${LLM_GGUF_PATH}:/model.gguf:ro
+      - ${LLM_GGUF_PATH:-./models/model.gguf}:/model.gguf:ro
     command: ["-m", "/model.gguf", "-t", "2", "-c", "1024", "--port", "8080", "--host", "0.0.0.0"]
 
 volumes:

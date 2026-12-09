@@ -3,140 +3,1111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Talkback — Pixalified Voice Receptionist</title>
+<title>Talkback — AI Voice Receptionist</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121316'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%232ee06f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --desk: #101114;
-    --panel: #17181c;
-    --panel-2: #1e2025;
+    --desk: #121316;
+    --desk-deep: #0d0e11;
+    --panel: #1b1b1f;
+    --panel-2: #1f1f23;
+    --panel-high: #292a2d;
+    --panel-bright: #38393c;
     --seam: #2b2d33;
-    --ink: #e8e6df;
+    --seam-green: #3c4a3c;
+    --ink: #e3e2e6;
     --muted: #a19d92;
+    --steel: #cbc6ba;
     --signal: #2ee06f;
-    --signal-dim: #14532d;
+    --signal-bright: #56fd88;
+    --signal-dim: #003916;
+    --signal-ink: #00210a;
     --alert: #e05252;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    --grot: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+    --alert-soft: #ffb4ab;
+    --alert-dim: rgba(224, 82, 82, 0.14);
+    --warn: #f5b942;
+    --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
-  * { box-sizing: border-box; }
-  body {
-    font-family: var(--mono);
-    background: var(--desk); color: var(--ink);
-    max-width: 680px; margin: 0 auto; padding: 36px 20px 64px;
-    font-size: 14px; line-height: 1.55;
-  }
-  .kicker { font-size: 10.5px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-  .kicker b { color: var(--signal); font-weight: 400; }
-  h1 {
-    font-family: var(--grot); font-weight: 800; text-transform: uppercase;
-    font-size: clamp(26px, 5vw, 38px); letter-spacing: -0.015em; line-height: 0.98; margin: 0;
-  }
-  .sub { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; max-width: 52ch; }
-  ::selection { background: var(--signal-dim); color: var(--ink); }
 
-  .desk {
-    margin-top: 24px; background: var(--panel);
-    border: 1px solid var(--seam); border-radius: 3px;
-    padding: 28px 24px; text-align: center;
+  * { box-sizing: border-box; }
+  html { background: var(--desk); color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
   }
-  /* Push-to-talk: a big round talkback key on the desk */
-  #micBtn {
-    width: 132px; height: 132px; border-radius: 50%;
-    border: 2px solid var(--seam); border-bottom: 5px solid var(--seam);
-    background: var(--panel-2); color: var(--signal);
-    font-family: var(--mono); font-size: 15px; letter-spacing: 0.3em; padding-left: 0.3em;
+  ::selection { background: var(--signal); color: var(--signal-ink); }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* ---------- Top Masthead ---------- */
+  .masthead {
+    width: 100%;
+    background: var(--panel);
+    border-bottom: 1px solid var(--seam);
+  }
+  .masthead-inner {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand-kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .brand-kicker strong {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--ink);
+  }
+  .brand-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(24px, 3vw, 32px);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .onair-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: var(--signal-dim);
+    border: 1px solid var(--signal);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--signal-bright);
+  }
+  .onair-pill.degraded {
+    background: var(--alert-dim);
+    border-color: var(--alert);
+    color: var(--alert-soft);
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--signal);
+    flex: none;
+  }
+  .dot.pulse { animation: lamp 2.2s ease-in-out infinite; }
+  .dot.off { background: var(--alert); animation: none; }
+  .dot.warn { background: var(--warn); animation: none; }
+  @keyframes lamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .mast-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .readiness-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .chip.ready { border-color: var(--seam-green); color: var(--ink); }
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    text-decoration: none;
+    font-family: var(--body);
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .nav-btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-btn:hover { background: var(--panel-bright); border-color: var(--signal); }
+  }
+  .nav-btn svg { width: 15px; height: 15px; color: var(--signal-bright); flex: none; }
+
+  /* ---------- Main Split Desk ---------- */
+  .desk-wrap {
+    flex: 1;
+    width: 100%;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 20px 24px 32px;
+    display: grid;
+    grid-template-columns: minmax(300px, 38%) 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .col-left {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .module {
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+
+  /* ---------- Push-to-Talk Unit ---------- */
+  .unit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--seam);
+  }
+  .session-badge {
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .btn-hw {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
     cursor: pointer;
+    min-height: 32px;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .btn-hw:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-hw:hover { background: var(--panel-bright); border-color: var(--muted); }
+  }
+  .btn-hw svg { width: 13px; height: 13px; }
+
+  .ptt-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 0 16px;
+  }
+  .ptt-ring {
+    width: 172px;
+    height: 172px;
+    border-radius: 50%;
+    border: 1px solid var(--seam);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+  }
+  .ptt-ring.recording {
+    border-color: var(--signal);
+    background: rgba(46, 224, 111, 0.06);
+  }
+  .ptt-ring.busy {
+    border-color: var(--muted);
+  }
+  #micBtn {
+    width: 144px;
+    height: 144px;
+    border-radius: 50%;
+    border: 1px solid var(--seam);
+    border-bottom: 4px solid var(--desk-deep);
+    background: var(--panel-high);
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: box-shadow 140ms ease-out, border-color 140ms ease-out, transform 90ms ease-out;
+    transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
   }
-  #micBtn:hover { border-color: var(--signal); box-shadow: 0 0 0 4px var(--signal-dim); }
-  #micBtn:active { transform: scale(0.97); border-bottom-width: 2px; }
-  #micBtn:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+  #micBtn:active { transform: scale(0.97) translateY(1px); border-bottom-width: 2px; }
+  #micBtn:disabled { opacity: 0.65; cursor: wait; }
+  @media (hover: hover) and (pointer: fine) {
+    #micBtn:hover:not(:disabled) { background: var(--panel-bright); border-color: var(--signal); }
+  }
   #micBtn.recording {
-    background: var(--signal); color: #0b1510; border-color: var(--signal-dim);
-    animation: pulse 1.2s ease-in-out infinite;
+    background: var(--signal);
+    border-color: var(--signal-bright);
+    border-bottom-color: var(--signal-dim);
+    color: var(--signal-ink);
   }
-  @keyframes pulse { 50% { transform: scale(1.05); } }
-  #status { margin: 18px 0 0; min-height: 24px; color: var(--muted); font-size: 13px; letter-spacing: 0.08em; }
-  #status::before { content: "▸ "; color: var(--signal); }
+  #micBtn svg { width: 28px; height: 28px; color: var(--signal-bright); }
+  #micBtn.recording svg { color: var(--signal-ink); }
+  #micLabel {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.04em;
+  }
 
-  .bubble {
-    border: 1px solid var(--seam); border-radius: 2px;
-    background: var(--panel); padding: 14px 18px; margin: 10px 0; text-align: left;
-    line-height: 1.6; overflow-wrap: break-word;
+  /* ---------- VU Meter ---------- */
+  .vu-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .vu-bar-track {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
-  .bubble.you { border-left: 3px solid var(--muted); }
-  .bubble.maya { border-left: 3px solid var(--signal); }
-  .label { font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-  .bubble.maya .label { color: var(--signal); }
-  #lat { font-size: 11.5px; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
-  @media (max-width: 480px) {
-    body { padding: 24px 14px 48px; }
-    .desk { padding: 22px 14px; }
-    #micBtn { width: 116px; height: 116px; }
+  .vu-seg {
+    flex: 1;
+    height: 8px;
+    border-radius: 1px;
+    background: var(--panel-high);
+    transform-origin: center;
+    transition: background-color 70ms linear, transform 70ms linear;
   }
-  @media (prefers-reduced-motion: reduce) { #micBtn.recording { animation: none; } #micBtn { transition: none; } }
+  .vu-seg.on { background: var(--signal); transform: scaleY(2); }
+  .vu-seg.peak { background: var(--alert); transform: scaleY(2); }
+  .vu-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  #status { color: var(--muted); }
+  #status.live { color: var(--signal-bright); }
+  #status.err { color: var(--alert-soft); }
+  #dbReadout { color: var(--muted); }
+
+  /* ---------- Quick Text Turn ---------- */
+  .quick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .quick-head span:last-child { color: #75726a; }
+  .text-form {
+    display: flex;
+    gap: 8px;
+  }
+  .text-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    border-radius: 4px;
+    padding: 9px 12px;
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 13px;
+    transition: border-color 140ms var(--ease-out);
+  }
+  .text-input::placeholder { color: #6e6b63; }
+  .text-input:focus { border-color: var(--signal); outline: none; }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 4px;
+    border: none;
+    background: var(--signal);
+    color: var(--signal-ink);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 38px;
+    transition: background-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) { background: var(--signal-bright); }
+  }
+  .chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .prompt-chip {
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--muted);
+    font-family: var(--body);
+    font-size: 12px;
+    cursor: pointer;
+    transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .prompt-chip:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .prompt-chip:hover { color: var(--ink); border-color: var(--muted); }
+  }
+
+  /* ---------- Right Column: Live Call Tape ---------- */
+  .tape-panel {
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 520px;
+  }
+  .tape-head {
+    padding: 12px 18px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--seam);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .tape-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .tape-title svg { width: 15px; height: 15px; color: var(--signal-bright); }
+  #turnCounter {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  #log {
+    flex: 1;
+    padding: 16px 18px;
+    overflow-y: auto;
+    max-height: 490px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #log::-webkit-scrollbar { width: 6px; }
+  #log::-webkit-scrollbar-track { background: var(--desk); }
+  #log::-webkit-scrollbar-thumb { background: var(--panel-high); border-radius: 3px; }
+
+  .turn-card {
+    border: 1px solid var(--seam);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: slideIn 180ms var(--ease-out);
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .turn-card.you {
+    background: var(--desk-deep);
+    border-left: 3px solid var(--muted);
+  }
+  .turn-card.maya {
+    background: var(--panel-2);
+    border-left: 3px solid var(--signal);
+  }
+  .turn-card.fallback {
+    border-left-color: var(--warn);
+  }
+  .turn-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .turn-who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .turn-card.you .turn-who { color: var(--steel); }
+  .turn-card.maya .turn-who { color: var(--signal-bright); }
+  .turn-time { color: #75726a; font-weight: 400; }
+  .turn-text {
+    margin: 0;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: break-word;
+  }
+  .replay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  }
+  .replay-btn:hover { color: var(--ink); border-color: var(--muted); }
+  .replay-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .tool-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: var(--signal-dim);
+    border: 1px solid var(--signal);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--signal-bright);
+    animation: slideIn 180ms var(--ease-out);
+  }
+  .tool-card.rejected {
+    background: var(--alert-dim);
+    border-color: var(--alert);
+    color: var(--alert-soft);
+  }
+
+  /* ---------- Bottom Telemetry Strip ---------- */
+  .telemetry {
+    padding: 11px 18px;
+    background: var(--desk-deep);
+    border-top: 1px solid var(--seam);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .tel-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .tel-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-family: var(--mono);
+  }
+  .tel-k { font-size: 10px; letter-spacing: 0.08em; color: #75726a; }
+  .tel-v { font-size: 11.5px; color: var(--ink); }
+  .tel-total { font-size: 13px; font-weight: 600; color: var(--signal-bright); }
+
+  @media (max-width: 900px) {
+    .desk-wrap { grid-template-columns: 1fr; padding: 16px; }
+    .masthead-inner { padding: 14px 16px; }
+    .tape-panel { min-height: 400px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dot.pulse { animation: none; }
+    .turn-card, .tool-card { animation: none; }
+    * { transition-duration: 0.01ms !important; }
+  }
 </style>
 </head>
 <body>
-<p class="kicker">Talkback · <b>Pixalified</b> · AI Voice Receptionist</p>
-<h1>Talk to Maya</h1>
-<p class="sub">Press the talk key, speak, press again to stop. Maya transcribes, thinks, and answers out loud.</p>
 
-<div class="desk">
-  <button id="micBtn">TALK</button>
-  <div id="status">Idle.</div>
-</div>
-<div id="log"></div>
-<div id="lat"></div>
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <div class="brand-kicker">
+        <strong>Talkback</strong>
+        <span>/</span>
+        <span id="kickerBiz">PIXALIFIED · AI VOICE RECEPTIONIST</span>
+      </div>
+      <div class="brand-title-row">
+        <h1>Talk to Maya</h1>
+        <span class="onair-pill" id="onAirPill">
+          <span class="dot pulse" id="onAirDot"></span>
+          <span id="onAirText">CHECKING PIPELINE</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="mast-right">
+      <div class="readiness-group">
+        <span class="chip" id="chipStt"><span class="dot off"></span><span>STT Whisper</span></span>
+        <span class="chip" id="chipLlm"><span class="dot warn"></span><span>LLM Local</span></span>
+        <span class="chip" id="chipTts"><span class="dot off"></span><span>TTS Piper</span></span>
+      </div>
+      <a class="nav-btn" href="/dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+        <span>Sound Desk Dashboard</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="desk-wrap">
+  <section class="col-left">
+    <!-- Hardware Push-to-Talk Desk Unit -->
+    <div class="module">
+      <div class="unit-head">
+        <span class="session-badge tabular" id="sessionBadge">SESSION · #TB-0001</span>
+        <button class="btn-hw" id="newCallBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>New Call</span>
+        </button>
+      </div>
+
+      <div class="ptt-stage">
+        <div class="ptt-ring" id="pttRing">
+          <button id="micBtn" type="button" aria-pressed="false" aria-label="Push to talk">
+            <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+            <span id="micLabel">TALK</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="vu-wrap">
+        <div class="vu-bar-track" id="vuMeter" aria-label="Microphone level meter"></div>
+        <div class="vu-meta">
+          <span id="status">Idle — press Space or click TALK</span>
+          <span class="tabular" id="dbReadout">-inf dBFS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Test / Text Turn Input -->
+    <div class="module">
+      <div class="quick-head">
+        <span>Quick Test · Text Turn</span>
+        <span>No Mic Required</span>
+      </div>
+      <form class="text-form" id="textForm">
+        <input class="text-input" id="textInput" type="text" autocomplete="off" placeholder="Type a caller message to test without mic...">
+        <button class="btn-primary" id="sendBtn" type="submit">Send</button>
+      </form>
+      <div class="chips-row">
+        <button class="prompt-chip" type="button">Hi, I need a website for my shop</button>
+        <button class="prompt-chip" type="button">Book an appointment tomorrow at 5pm</button>
+        <button class="prompt-chip" type="button">Can I speak to the owner?</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Call Tape -->
+  <section class="tape-panel">
+    <div class="tape-head">
+      <div class="tape-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12h2"/><path d="M6 8v8"/><path d="M10 5v14"/><path d="M14 9v6"/><path d="M18 7v10"/><path d="M22 12h-2"/>
+        </svg>
+        <span>Live Call Tape</span>
+      </div>
+      <span class="tabular" id="turnCounter">0 TURNS</span>
+    </div>
+
+    <div id="log" aria-live="polite"></div>
+
+    <div class="telemetry">
+      <div class="tel-items">
+        <div class="tel-item"><span class="tel-k">CONVERT</span><span class="tel-v tabular" id="telConvert">— ms</span></div>
+        <div class="tel-item"><span class="tel-k">STT</span><span class="tel-v tabular" id="telStt">— ms</span></div>
+        <div class="tel-item"><span class="tel-k">LLM</span><span class="tel-v tabular" id="telLlm">— ms</span></div>
+        <div class="tel-item"><span class="tel-k">TTS</span><span class="tel-v tabular" id="telTts">— ms</span></div>
+      </div>
+      <div class="tel-item">
+        <span class="tel-k">TOTAL TURN</span>
+        <span class="tel-total tabular" id="telTotal">— ms</span>
+      </div>
+    </div>
+  </section>
+</main>
+
 <script>
-const btn = document.getElementById('micBtn');
-const statusEl = document.getElementById('status');
-const logEl = document.getElementById('log');
-const latEl = document.getElementById('lat');
-let rec = null, chunks = [];
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const micBtn = $("micBtn");
+  const micLabel = $("micLabel");
+  const pttRing = $("pttRing");
+  const statusEl = $("status");
+  const dbEl = $("dbReadout");
+  const logEl = $("log");
+  const turnCounterEl = $("turnCounter");
+  const sessionBadge = $("sessionBadge");
+  const textForm = $("textForm");
+  const textInput = $("textInput");
+  const sendBtn = $("sendBtn");
 
-btn.onclick = async () => {
-  if (rec && rec.state === 'recording') { rec.stop(); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    chunks = [];
-    rec = new MediaRecorder(stream);
-    rec.ondataavailable = e => chunks.push(e.data);
-    rec.onstop = sendTurn;
-    rec.start();
-    btn.classList.add('recording'); btn.textContent = 'STOP';
-    statusEl.textContent = 'Listening…';
-  } catch (e) { statusEl.textContent = 'Microphone blocked: ' + e.message; }
-};
+  // Build 20 VU segments
+  const vuBars = [];
+  const vuMeter = $("vuMeter");
+  for (let i = 0; i < 20; i++) {
+    const seg = document.createElement("div");
+    seg.className = "vu-seg";
+    vuMeter.appendChild(seg);
+    vuBars.push(seg);
+  }
 
-async function sendTurn() {
-  btn.classList.remove('recording'); btn.textContent = 'TALK';
-  statusEl.textContent = 'Thinking…';
-  const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-  const fd = new FormData();
-  fd.append('audio', blob, 'turn.webm');
-  try {
-    const r = await fetch('/api/turn', { method: 'POST', body: fd });
-    const d = await r.json();
-    addBubble('you', 'You', d.transcript);
-    addBubble('maya', 'Maya', d.reply_text + (d.tool ? '  [tool: ' + d.tool.name + ' ✓]' : ''));
-    const L = d.latency_ms;
-    latEl.textContent = `turn: ${(L.total/1000).toFixed(1)}s (stt ${L.stt}ms · llm ${L.llm}ms · tts ${L.tts}ms)`;
-    const wav = Uint8Array.from(atob(d.audio_b64), c => c.charCodeAt(0));
-    new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))).play();
-    statusEl.textContent = 'Idle.';
-  } catch (e) { statusEl.textContent = 'Error: ' + e.message; }
-}
+  let sessionId = "tb-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  let turnCount = 0;
+  let rec = null;
+  let chunks = [];
+  let streamRef = null;
+  let audioCtx = null;
+  let analyser = null;
+  let meterRaf = null;
+  let busy = false;
+  let activeAudio = null;
 
-function addBubble(cls, who, text) {
-  const div = document.createElement('div');
-  div.className = 'bubble ' + cls;
-  div.innerHTML = '<div class="label">' + who + '</div>' + escapeHtml(text);
-  logEl.prepend(div);
-}
-function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function updateSessionBadge() {
+    sessionBadge.textContent = "SESSION · #" + sessionId.toUpperCase();
+  }
+  updateSessionBadge();
+
+  function nowClock() {
+    return new Date().toLocaleTimeString("en-GB", { hour12: false });
+  }
+
+  function setStatus(msg, mode) {
+    statusEl.textContent = msg;
+    statusEl.className = mode || "";
+  }
+
+  function updateTurnCounter() {
+    turnCounterEl.textContent = turnCount + (turnCount === 1 ? " TURN" : " TURNS");
+  }
+
+  function seedGreeting(bizName) {
+    logEl.innerHTML = "";
+    turnCount = 0;
+    updateTurnCounter();
+    appendBubble("maya", "MAYA · RECEPTIONIST",
+      `Hello! Thank you for calling ${bizName || "Pixalified"}. How can I help you today?`,
+      null, false);
+  }
+
+  function setChip(id, ok, label, warnOnly) {
+    const el = $(id);
+    const dot = el.querySelector(".dot");
+    el.className = ok ? "chip ready" : "chip";
+    dot.className = ok ? "dot" : (warnOnly ? "dot warn" : "dot off");
+    el.querySelector("span:last-child").textContent = label;
+  }
+
+  async function refreshHealth() {
+    try {
+      const r = await fetch("/api/health");
+      const h = await r.json();
+      const biz = h.business || "Pixalified";
+      $("kickerBiz").textContent = `${biz.toUpperCase()} · AI VOICE RECEPTIONIST`;
+      setChip("chipStt", !!h.whisper, "STT " + (h.whisper_model || "Whisper"));
+      setChip("chipLlm", !!h.llm_reachable, h.llm_reachable ? "LLM Live" : "LLM Fallback", true);
+      setChip("chipTts", !!h.piper, "TTS Piper");
+
+      const pill = $("onAirPill");
+      const dot = $("onAirDot");
+      const text = $("onAirText");
+      if (h.whisper && h.piper && h.llm_reachable) {
+        pill.className = "onair-pill";
+        dot.className = "dot pulse";
+        text.textContent = "ON AIR · FULL PIPELINE";
+      } else if (h.whisper && h.piper) {
+        pill.className = "onair-pill";
+        dot.className = "dot pulse";
+        text.textContent = "ON AIR · FALLBACK LLM";
+      } else {
+        pill.className = "onair-pill degraded";
+        dot.className = "dot off";
+        text.textContent = "SETUP NEEDED · CHECK MODELS";
+      }
+      if (!logEl.children.length) seedGreeting(biz);
+    } catch (_) {
+      $("onAirPill").className = "onair-pill degraded";
+      $("onAirDot").className = "dot off";
+      $("onAirText").textContent = "SERVER UNREACHABLE";
+      if (!logEl.children.length) seedGreeting("Pixalified");
+    }
+  }
+  refreshHealth();
+
+  function b64ToBlobUrl(b64) {
+    if (!b64) return null;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  }
+
+  function playUrl(url, btn) {
+    if (!url) return;
+    if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+    const audio = new Audio(url);
+    activeAudio = audio;
+    if (btn) btn.textContent = "Playing...";
+    audio.onended = audio.onerror = () => {
+      if (btn) btn.textContent = "Replay";
+      if (activeAudio === audio) activeAudio = null;
+    };
+    audio.play().catch(() => { if (btn) btn.textContent = "Replay"; });
+  }
+
+  function appendBubble(cls, who, text, audioUrl, isFallback) {
+    const card = document.createElement("div");
+    card.className = "turn-card " + cls + (isFallback ? " fallback" : "");
+
+    const meta = document.createElement("div");
+    meta.className = "turn-meta";
+
+    const whoEl = document.createElement("div");
+    whoEl.className = "turn-who";
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = who;
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "turn-time tabular";
+    timeSpan.textContent = nowClock();
+    whoEl.appendChild(nameSpan);
+    whoEl.appendChild(timeSpan);
+    meta.appendChild(whoEl);
+
+    if (cls === "maya") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "replay-btn";
+      btn.textContent = audioUrl ? "Replay" : "Text only";
+      btn.disabled = !audioUrl;
+      if (audioUrl) {
+        btn.addEventListener("click", () => playUrl(audioUrl, btn));
+      }
+      meta.appendChild(btn);
+    }
+
+    const body = document.createElement("p");
+    body.className = "turn-text";
+    body.textContent = text;
+
+    card.appendChild(meta);
+    card.appendChild(body);
+    logEl.appendChild(card);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function appendToolCard(tool) {
+    if (!tool) return;
+    const el = document.createElement("div");
+    el.className = tool.ok ? "tool-card" : "tool-card rejected";
+    const labelMap = {
+      capture_lead: tool.ok ? "LEAD CAPTURED" : "LEAD REJECTED",
+      book_appointment: tool.ok ? "APPOINTMENT BOOKED" : "BOOKING REJECTED",
+      handoff_to_owner: "OWNER HANDOFF FLAGGED",
+    };
+    const title = labelMap[tool.name] || ("TOOL · " + tool.name.toUpperCase());
+    const args = tool.args || {};
+    const parts = [args.name, args.phone, args.when, args.interest || args.topic || args.reason].filter(Boolean);
+    const left = document.createElement("span");
+    left.textContent = parts.length ? `${title} · ${parts.join(" · ")}` : title;
+    const right = document.createElement("span");
+    right.className = "tabular";
+    right.textContent = tool.ok ? "SAVED" : "RE-ASKING";
+    el.appendChild(left);
+    el.appendChild(right);
+    logEl.appendChild(el);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function updateLatency(L) {
+    if (!L) return;
+    $("telConvert").textContent = (L.convert ?? 0) + " ms";
+    $("telStt").textContent = (L.stt ?? 0) + " ms";
+    $("telLlm").textContent = (L.llm ?? 0) + " ms";
+    $("telTts").textContent = (L.tts ?? 0) + " ms";
+    $("telTotal").textContent = (L.total ?? 0) + " ms";
+  }
+
+  function handleTurnResult(d, fallbackInputText) {
+    const callerText = d.transcript || fallbackInputText || "(inaudible)";
+    turnCount += 1;
+    updateTurnCounter();
+    appendBubble("you", "CALLER", callerText, null, false);
+    const audioUrl = b64ToBlobUrl(d.audio_b64);
+    const mayaLabel = d.fallback ? "MAYA · FALLBACK" : "MAYA · RECEPTIONIST";
+    appendBubble("maya", mayaLabel, d.reply_text, audioUrl, !!d.fallback);
+    if (d.tool) appendToolCard(d.tool);
+    updateLatency(d.latency_ms);
+    if (audioUrl) playUrl(audioUrl);
+    refreshHealth();
+  }
+
+  // ---------- VU Meter ----------
+  function resetMeter() {
+    if (meterRaf) { cancelAnimationFrame(meterRaf); meterRaf = null; }
+    vuBars.forEach((b) => { b.className = "vu-seg"; });
+    dbEl.textContent = "-inf dBFS";
+  }
+
+  function startMeter(stream) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      const tick = () => {
+        if (!rec || rec.state !== "recording") return;
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / buf.length);
+        const db = rms > 0.0001 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
+        dbEl.textContent = db.toFixed(1) + " dBFS";
+        const active = Math.round(((db + 60) / 60) * vuBars.length);
+        vuBars.forEach((b, idx) => {
+          if (idx < active) {
+            b.className = idx >= 17 ? "vu-seg peak" : "vu-seg on";
+          } else {
+            b.className = "vu-seg";
+          }
+        });
+        meterRaf = requestAnimationFrame(tick);
+      };
+      meterRaf = requestAnimationFrame(tick);
+    } catch (_) {}
+  }
+
+  function stopStream() {
+    resetMeter();
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+    if (streamRef) { streamRef.getTracks().forEach((t) => t.stop()); streamRef = null; }
+  }
+
+  // ---------- Voice Push-to-Talk ----------
+  async function toggleMic() {
+    if (busy) return;
+    if (rec && rec.state === "recording") {
+      rec.stop();
+      return;
+    }
+    try {
+      streamRef = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = [];
+      rec = new MediaRecorder(streamRef);
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = sendAudioTurn;
+      rec.start();
+      micBtn.classList.add("recording");
+      micBtn.setAttribute("aria-pressed", "true");
+      pttRing.classList.add("recording");
+      micLabel.textContent = "STOP";
+      setStatus("Listening — speak now (Space or STOP)", "live");
+      startMeter(streamRef);
+    } catch (e) {
+      stopStream();
+      setStatus("Microphone blocked: " + e.message, "err");
+    }
+  }
+
+  async function sendAudioTurn() {
+    micBtn.classList.remove("recording");
+    micBtn.setAttribute("aria-pressed", "false");
+    pttRing.classList.remove("recording");
+    micLabel.textContent = "WAIT";
+    stopStream();
+    busy = true;
+    micBtn.disabled = true;
+    sendBtn.disabled = true;
+    pttRing.classList.add("busy");
+    setStatus("Transcribing & thinking...", "");
+
+    const blob = new Blob(chunks, { type: (rec && rec.mimeType) || "audio/webm" });
+    const fd = new FormData();
+    fd.append("audio", blob, "turn.webm");
+    fd.append("session_id", sessionId);
+
+    try {
+      const r = await fetch("/api/turn", { method: "POST", body: fd });
+      const d = await r.json();
+      if (!r.ok || d.error) {
+        setStatus("Error: " + (d.error && d.error.message ? d.error.message : "HTTP " + r.status), "err");
+      } else {
+        handleTurnResult(d);
+        setStatus("Idle — press Space or click TALK", "");
+      }
+    } catch (e) {
+      setStatus("Network error: " + e.message, "err");
+    } finally {
+      busy = false;
+      micBtn.disabled = false;
+      sendBtn.disabled = false;
+      pttRing.classList.remove("busy");
+      micLabel.textContent = "TALK";
+    }
+  }
+
+  // ---------- Text Turn (No Mic Required) ----------
+  async function sendTextTurn(msg) {
+    const clean = (msg || "").trim();
+    if (!clean || busy) return;
+    busy = true;
+    micBtn.disabled = true;
+    sendBtn.disabled = true;
+    setStatus("Thinking...", "");
+    try {
+      const r = await fetch("/api/text-turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean, session_id: sessionId }),
+      });
+      const d = await r.json();
+      if (!r.ok || d.error) {
+        setStatus("Error: " + (d.error && d.error.message ? d.error.message : "HTTP " + r.status), "err");
+      } else {
+        handleTurnResult(d, clean);
+        setStatus("Idle — press Space or click TALK", "");
+      }
+    } catch (e) {
+      setStatus("Network error: " + e.message, "err");
+    } finally {
+      busy = false;
+      micBtn.disabled = false;
+      sendBtn.disabled = false;
+    }
+  }
+
+  micBtn.addEventListener("click", toggleMic);
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !["INPUT", "TEXTAREA", "BUTTON"].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      toggleMic();
+    }
+  });
+
+  textForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = textInput.value;
+    textInput.value = "";
+    sendTextTurn(val);
+  });
+
+  document.querySelectorAll(".prompt-chip").forEach((chip) => {
+    chip.addEventListener("click", () => sendTextTurn(chip.textContent));
+  });
+
+  $("newCallBtn").addEventListener("click", async () => {
+    if (busy) return;
+    try {
+      await fetch("/api/session/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+    } catch (_) {}
+    sessionId = "tb-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+    updateSessionBadge();
+    seedGreeting($("kickerBiz").textContent.split("·")[0].trim());
+    setStatus("New call started — ready", "");
+  });
+})();
 </script>
 </body>
 </html>

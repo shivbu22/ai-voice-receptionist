@@ -1,10 +1,10 @@
 <h1 align="center">AI Voice Receptionist</h1>
 
-<p align="center"><b>A zero-cloud AI receptionist that answers calls for local businesses — speech in, speech out, leads captured, appointments booked. No cloud APIs, no API keys, no subscriptions.</b></p>
+<p align="center"><b>A zero-cloud AI voice receptionist powered by local faster-whisper, Ollama / llama.cpp, Piper TTS, a broadcast-grade Studio Desk dashboard, Dograh workflow integration, and optional $0 open-source Asterisk ARI + SIP telephony.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
-  <img src="https://img.shields.io/badge/tests-65%20passing-brightgreen" alt="65 tests passing">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/tests-74%20passing-brightgreen" alt="74 tests passing">
   <img src="https://img.shields.io/badge/cloud%20APIs-0-blue" alt="Zero cloud APIs">
   <img src="https://img.shields.io/badge/deploy-Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License">
@@ -12,92 +12,71 @@
 
 <p align="center"><img src="docs/dashboard.png" alt="Voice receptionist dashboard" width="720"></p>
 
-## Overview
-
-Most small businesses lose every call they can't pick up. This receptionist answers instead: a caller speaks, the agent transcribes, reasons, and replies out loud — then captures the lead and books the appointment, configured per business from a single `business.json`. The whole stack runs on the business's own machine: **faster-whisper** for speech-to-text, a local LLM behind any OpenAI-compatible endpoint (llama.cpp, Ollama), and **Piper** for text-to-speech.
-
-Live-tested end to end on 9 Dec 2026: a spoken caller request was transcribed **word-perfect** by Whisper and answered with generated speech, with the test suite at **65/65 passing**.
-
 ## Key Features
 
-- **Zero-cloud pipeline** — faster-whisper → LLM → Piper TTS; nothing leaves the machine, no API keys anywhere
-- **Lead capture** — caller name, need and contact are extracted and stored automatically
-- **Appointment booking** — validated tool calls write straight into the appointments store
-- **Per-business configuration** — name, services, hours and FAQs come from `business.json`; one build serves any business
-- **Indian phone normalisation** — tool-call inputs are validated and normalised before anything is stored
-- **Failure-proof turns** — the `/api/turn` endpoint degrades gracefully instead of dropping the caller
-- **Owner endpoints + metrics** — see leads, appointments and call metrics; crash-safe JSON storage
-- **One-command deploy** — `docker compose up --build`, models auto-download on first run (~140 MB)
+- **Zero-cloud pipeline** — `faster-whisper` (STT) → local OpenAI-compatible LLM (`llama.cpp` / `Ollama`) → `Piper` (TTS)
+- **Studio Desk Broadcast UI (`/` & `/dashboard`)** — push-to-talk Talkback widget with real-time Web Audio VU meter (`/`), plus a cinematic **Receptionist Command** dashboard (`/dashboard`) with 40-band oscilloscope canvas, KPI rack, Master Tape Log (`Leads`, `Appointments`, `Turn Telemetry`), quick text-turn tester, and Dograh Workflow inspector
+- **Dograh Workflow Bridge & Webhook (`dograh_bridge.py`)** — builds and syncs a typed multi-agent flow (`GlobalNode -> StartCall -> Lead Capture / Appointment Booking / Owner Handoff -> EndCall`) via `dograh-sdk` and logs post-call webhook events (`POST /api/dograh/webhook`)
+- **OpenAI / Speaches-compatible Local Audio API (`/v1/audio/*`)** — exposes `/v1/models`, `/v1/audio/transcriptions` (Whisper), and `/v1/audio/speech` (24 kHz PCM / WAV via Piper) so Dograh pipelines can use 100% local STT/TTS alongside Ollama
+- **Open-Source Asterisk ARI + SIP Templates (`integrations/dograh-asterisk/`)** — ready-to-use `Asterisk 23` + `chan_websocket` + `PJSIP` configs for free PC (`MicroSIP`) and mobile Wi-Fi (`Linphone`) SIP calls into Dograh
+- **Validated Lead Capture, Booking & Owner Handoff** — Indian phone normalization (`+91`), past-date rejection, hallucinated-phone grounding guard, and crash-safe JSON persistence
 
 ## By the Numbers
 
 | Metric | Value |
 |---|---|
-| Automated tests | **65 passing** |
+| Automated tests | **74 passing** (mocked audio/LLM pipeline) |
 | Cloud APIs required | **0** |
-| API keys required | **0** |
-| Model download (first run) | ~140 MB, automatic |
-| Turn pipeline stages | 3 (STT → LLM → TTS) |
-| Live end-to-end test | 2026-12-09 — transcription word-perfect |
-
-## How It Works
-
-```
-Caller speech ──► faster-whisper (STT) ──► LLM (any OpenAI-compatible endpoint)
-                                                │
-                          lead capture ◄── tool calls ──► appointment booking
-                                                │
-Caller hears reply ◄── Piper (TTS) ◄──── response text
-```
-
-Multi-turn sessions keep context across the call. Every tool call is validated before it touches storage, and `leads.json` / `appointments.json` / `metrics.json` are written crash-safely.
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Server | FastAPI, Uvicorn |
-| Speech-to-text | faster-whisper |
-| LLM | Any OpenAI-compatible endpoint (llama.cpp / Ollama) |
-| Text-to-speech | Piper TTS |
-| Deploy | Docker, docker-compose |
-| Tests | pytest (65) |
+| Model download (first run) | ~140 MB (`setup_models.py`) |
+| Turn pipeline stages | 3 (`STT` → `LLM` → `TTS`) |
 
 ## Quickstart
 
-```bash
-# Recommended — Docker
-docker compose up --build        # models auto-download on first run
-
-# Point it at an LLM (any one of):
-#   llama-server on your machine — the default just works
-#   Ollama:  LLM_API_URL=http://host.docker.internal:11434/v1 docker compose up
-```
+### 1. Local Python + Ollama / llama.cpp
 
 ```bash
-# Local (no Docker)
 pip install -r requirements.txt
-python server.py                 # browser demo + API on port 8765
-python -m pytest tests/ -q       # 65 tests
+python setup_models.py            # downloads whisper-tiny + Piper en_US-amy-medium (~140 MB)
+
+# Point at Ollama or llama-server (default http://127.0.0.1:11435/v1)
+export LLM_API_URL=http://127.0.0.1:11434/v1
+export LLM_MODEL=llama3.2:1b
+python server.py                  # serves widget (/), dashboard (/dashboard), & /v1/audio/* on :8765
 ```
 
-Then open the browser demo, press the mic, and talk to it. See `TESTING.md` for the full error/testing checklist.
+### 2. Docker Compose
+
+```bash
+docker compose up --build
+# With Ollama on host:
+LLM_API_URL=http://host.docker.internal:11434/v1 LLM_MODEL=llama3.2:1b docker compose up --build
+```
+
+### 3. Optional: Dograh + $0 Asterisk ARI SIP Calling
+
+1. Run Dograh (`http://127.0.0.1:8000` API / `http://127.0.0.1:3010` UI).
+2. Set `DOGRAH_API_KEY` (or `DOGRAH_EMAIL` + `DOGRAH_PASSWORD`) to sync the blueprint via `/dashboard` or `POST /api/dograh/sync`.
+3. To connect Dograh to free SIP calling over Wi-Fi (`MicroSIP` / `Linphone`), copy the sanitized templates from [integrations/dograh-asterisk/](integrations/dograh-asterisk/) into your Dograh directory, replace the `CHANGE_ME_*`, `YOUR_LAN_IP`, and `YOUR_STASIS_APP_NAME` placeholders, and connect Dograh's **Speaches** model providers to `http://host.docker.internal:11434/v1` (LLM) and `http://host.docker.internal:8765/v1` (STT & TTS).
+
+## Testing
+
+```bash
+python -m pytest tests/ -q        # 74 unit & API route tests (mocked audio/LLM)
+python test_audio_loopback.py     # real Piper TTS -> faster-whisper STT loopback check
+```
 
 ## Project Structure
 
 ```
-server.py            Voice server: /api/turn pipeline, owner endpoints, metrics
-business.json        Per-business config (name, services, hours, FAQs)
-web/dashboard.html   Owner dashboard (single file, no build step)
-docs/dashboard.png   Dashboard screenshot
-tests/               pytest suite (65 tests)
-Dockerfile           One-command container deploy
-docker-compose.yml
+server.py                         FastAPI voice pipeline, /api/*, /v1/audio/*, /api/dograh/*
+dograh_bridge.py                  Dograh SDK workflow generator, prober, and sync helper
+dograh_workflow.json              Cached Dograh workflow blueprint
+setup_models.py                   First-run Whisper + Piper model downloader
+widget.html                       Talkback caller UI (/)
+web/dashboard.html                Receptionist Command broadcast console (/dashboard)
+integrations/dograh-asterisk/     Sanitized Asterisk 23 ARI + PJSIP templates for Dograh
+tests/                            pytest suite (74 tests)
 ```
-
-## Status
-
-Working and live-tested. v2 added per-business configuration, multi-turn sessions, validated tool calls, owner endpoints and crash-safe storage. The LLM runs on the host (llama.cpp/Ollama); everything else ships in the container.
 
 ## License
 

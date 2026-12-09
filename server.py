@@ -37,15 +37,29 @@ from datetime import datetime, timezone
 
 import httpx
 import numpy as np
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import Body, FastAPI, File, Form, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+
+
+def _resolve_whisper_model() -> str:
+    env_val = os.environ.get("WHISPER_MODEL")
+    if env_val:
+        return env_val
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    for candidate in ("whisper-small", "whisper-tiny"):
+        path = os.path.join(base_dir, "models", candidate)
+        if os.path.isdir(path):
+            return path
+    return os.path.join(base_dir, "models", "whisper-tiny")
+
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 LLM_API_URL = os.environ.get("LLM_API_URL", "http://127.0.0.1:11435/v1").rstrip("/")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5-1.5b")
-PIPER_MODEL = os.path.join(BASE, "models", "piper", "en_US-amy-medium.onnx")
-WHISPER_MODEL = os.environ.get(
-    "WHISPER_MODEL", os.path.join(BASE, "models", "whisper-small"))
+PIPER_MODEL = os.environ.get(
+    "PIPER_MODEL", os.path.join(BASE, "models", "piper", "en_US-amy-medium.onnx")
+)
+WHISPER_MODEL = _resolve_whisper_model()
 LEADS_FILE = os.path.join(BASE, "leads.json")
 APPTS_FILE = os.path.join(BASE, "appointments.json")
 METRICS_FILE = os.path.join(BASE, "metrics.json")
@@ -79,7 +93,7 @@ def load_business_config(path=None):
     cfg_path = path or os.environ.get("BUSINESS_CONFIG") or os.path.join(BASE, "business.json")
     config = dict(DEFAULT_BUSINESS)
     try:
-        with open(cfg_path) as f:
+        with open(cfg_path, encoding="utf-8") as f:
             loaded = json.load(f)
         if isinstance(loaded, dict):
             for key in DEFAULT_BUSINESS:
@@ -198,16 +212,29 @@ def transcribe(wav_bytes: bytes) -> str:
         os.unlink(path)
 
 
-def synthesize(text: str) -> bytes:
+def _synthesize_pcm_array(text: str, target_rate: int | None = None) -> tuple[np.ndarray, int]:
+    """Synthesize text via Piper and optionally resample to target_rate."""
     voice = get_piper()
-    chunks = [(c.audio_float_array * 32767).astype(np.int16)
-              for c in voice.synthesize(text)]
-    pcm = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
+    chunks = [c.audio_float_array for c in voice.synthesize(text)]
+    audio_f = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
+    src_rate = int(voice.config.sample_rate)
+    if target_rate and target_rate != src_rate and len(audio_f) > 0:
+        out_len = max(1, int(round(len(audio_f) * target_rate / src_rate)))
+        x_old = np.linspace(0.0, 1.0, num=len(audio_f), endpoint=False)
+        x_new = np.linspace(0.0, 1.0, num=out_len, endpoint=False)
+        audio_f = np.interp(x_new, x_old, audio_f).astype(np.float32)
+        src_rate = target_rate
+    pcm = (np.clip(audio_f, -1.0, 1.0) * 32767).astype(np.int16)
+    return pcm, src_rate
+
+
+def synthesize(text: str) -> bytes:
+    pcm, sample_rate = _synthesize_pcm_array(text)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
-        wf.setframerate(voice.config.sample_rate)
+        wf.setframerate(sample_rate)
         wf.writeframes(pcm.tobytes())
     return buf.getvalue()
 
@@ -266,7 +293,7 @@ def append_json(path: str, record: dict):
         rows = []
         if os.path.exists(path):
             try:
-                with open(path) as f:
+                with open(path, encoding="utf-8") as f:
                     rows = json.load(f)
                 if not isinstance(rows, list):
                     rows = []
@@ -276,7 +303,7 @@ def append_json(path: str, record: dict):
         directory = os.path.dirname(os.path.abspath(path))
         fd, tmp_path = tempfile.mkstemp(dir=directory, suffix=".tmp")
         try:
-            with os.fdopen(fd, "w") as f:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(rows, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
@@ -294,7 +321,7 @@ def read_json_list(path: str):
     if not os.path.exists(path):
         return []
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             rows = json.load(f)
         return rows if isinstance(rows, list) else []
     except (json.JSONDecodeError, OSError):
@@ -457,6 +484,13 @@ def store_session_turn(session_id: str, user_text: str, assistant_text: str,
         entry["updated"] = now
 
 
+def clear_session(session_id: str):
+    if not session_id:
+        return False
+    with _sessions_lock:
+        return _sessions.pop(session_id, None) is not None
+
+
 def clear_sessions():
     with _sessions_lock:
         _sessions.clear()
@@ -476,7 +510,8 @@ def reset_metrics():
                          "total_latency_ms_sum": 0})
 
 
-def record_turn(tool_name=None, fallback: bool = False, total_ms: int = 0):
+def record_turn(tool_name=None, fallback: bool = False, total_ms: int = 0,
+                stages: dict | None = None, transcript: str | None = None):
     with _metrics_lock:
         _metrics["turns"] += 1
         if tool_name:
@@ -487,10 +522,18 @@ def record_turn(tool_name=None, fallback: bool = False, total_ms: int = 0):
         snapshot = {"turns": _metrics["turns"], "tools": dict(_metrics["tools"]),
                     "fallbacks": _metrics["fallbacks"],
                     "total_latency_ms_sum": _metrics["total_latency_ms_sum"]}
+    entry = {
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "tool": tool_name,
+        "fallback": bool(fallback),
+        "total_ms": int(total_ms),
+    }
+    if stages:
+        entry["stages"] = stages
+    if transcript is not None:
+        entry["transcript"] = transcript[:200]
     try:
-        append_json(METRICS_FILE, {"ts": datetime.now(timezone.utc).isoformat(),
-                                   "tool": tool_name, "fallback": bool(fallback),
-                                   "total_ms": int(total_ms)})
+        append_json(METRICS_FILE, entry)
     except OSError:
         pass  # metrics persistence must never break a live turn
     return snapshot
@@ -516,6 +559,78 @@ def metrics_snapshot():
 def error_response(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status,
                         content={"error": {"code": code, "message": message}})
+
+
+def _run_turn_pipeline(transcript: str, session_id: str | None, t_all: float,
+                       t_convert: float = 0.0, t_stt: float = 0.0,
+                       strict_tts: bool = True):
+    """Run LLM reasoning, validated tool execution, TTS, session update, and metrics."""
+    fallback = False
+    tool_info = None
+    if not transcript:
+        # Nothing heard: politely re-ask instead of troubling the LLM.
+        reply_text = REASK_TEXT
+        t_llm = 0.0
+    else:
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages += get_session_messages(session_id)
+        messages.append({"role": "user", "content": transcript})
+        t0 = time.time()
+        try:
+            raw_reply = llm_reply(messages)
+        except Exception:
+            raw_reply = None
+        t_llm = time.time() - t0
+
+        if raw_reply is None:
+            fallback = True
+            reply_text = fallback_reply()
+        else:
+            tool = parse_tool_call(raw_reply)
+            if tool:
+                name, targs = tool
+                context_text = " ".join(
+                    m["content"] for m in messages if m["role"] == "user")
+                result = run_tool(name, targs, transcript,
+                                  context_text=context_text)
+                reply_text = result["say"]
+                tool_info = {"name": name, "args": targs, "ok": result["ok"]}
+            else:
+                reply_text = raw_reply
+
+    t0 = time.time()
+    try:
+        reply_wav = synthesize(reply_text)
+    except Exception:
+        if strict_tts:
+            return error_response(500, "tts_failed",
+                                  "Speech synthesis failed. Please try again.")
+        reply_wav = b""
+    t_tts = time.time() - t0
+
+    total_ms = round((time.time() - t_all) * 1000)
+    stages = {
+        "convert": round(t_convert * 1000),
+        "stt": round(t_stt * 1000),
+        "llm": round(t_llm * 1000),
+        "tts": round(t_tts * 1000),
+        "total": total_ms,
+    }
+    if transcript:
+        store_session_turn(session_id, transcript, reply_text)
+    record_turn(tool_name=tool_info["name"] if tool_info else None,
+                fallback=fallback, total_ms=total_ms,
+                stages=stages, transcript=transcript)
+
+    return JSONResponse({
+        "transcript": transcript,
+        "reply_text": reply_text,
+        "tool": tool_info,
+        "audio_b64": base64.b64encode(reply_wav).decode() if reply_wav else "",
+        "fallback": fallback,
+        "session_id": session_id,
+        "latency_ms": stages,
+    })
 
 
 @app.post("/api/turn")
@@ -554,76 +669,81 @@ async def voice_turn(audio: UploadFile | None = File(default=None),
                               "Speech recognition failed. Please try again.")
     t_stt = time.time() - t0
 
-    fallback = False
-    tool_info = None
-    if not transcript:
-        # Nothing heard: politely re-ask instead of troubling the LLM.
-        reply_text = REASK_TEXT
-        t_llm = 0.0
-    else:
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-        messages += get_session_messages(session_id)
-        messages.append({"role": "user", "content": transcript})
-        t0 = time.time()
+    return _run_turn_pipeline(
+        transcript=transcript,
+        session_id=session_id,
+        t_all=t_all,
+        t_convert=t_convert,
+        t_stt=t_stt,
+        strict_tts=True,
+    )
+
+
+@app.post("/api/text-turn")
+async def text_turn(payload: dict = Body(default=None)):
+    """Text-input turn for mic-free testing and quick desk verification."""
+    t_all = time.time()
+    if not isinstance(payload, dict):
+        return error_response(400, "invalid_payload", "Expected a JSON object.")
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        return error_response(400, "empty_text", "No caller message was provided.")
+    session_id = payload.get("session_id")
+    if session_id is not None:
+        session_id = str(session_id).strip() or None
+    strict_tts = bool(payload.get("require_tts", False))
+    return _run_turn_pipeline(
+        transcript=text,
+        session_id=session_id,
+        t_all=t_all,
+        t_convert=0.0,
+        t_stt=0.0,
+        strict_tts=strict_tts,
+    )
+
+
+@app.post("/api/session/reset")
+async def reset_session(payload: dict = Body(default=None)):
+    """Clear stored conversation turns for a given session_id."""
+    session_id = ""
+    if isinstance(payload, dict):
+        session_id = str(payload.get("session_id") or "").strip()
+    cleared = clear_session(session_id)
+    return {"ok": True, "session_id": session_id or None, "cleared": cleared}
+
+
+def _probe_llm() -> bool:
+    """Fast check to report whether the configured LLM endpoint responds."""
+    base_url = LLM_API_URL[:-3] if LLM_API_URL.endswith("/v1") else LLM_API_URL
+    for url in (f"{LLM_API_URL}/models", f"{base_url}/health"):
         try:
-            raw_reply = llm_reply(messages)
+            r = httpx.get(url, timeout=0.35)
+            if r.status_code < 500:
+                return True
         except Exception:
-            raw_reply = None
-        t_llm = time.time() - t0
-
-        if raw_reply is None:
-            fallback = True
-            reply_text = fallback_reply()
-        else:
-            tool = parse_tool_call(raw_reply)
-            if tool:
-                name, targs = tool
-                context_text = " ".join(
-                    m["content"] for m in messages if m["role"] == "user")
-                result = run_tool(name, targs, transcript,
-                                  context_text=context_text)
-                reply_text = result["say"]
-                tool_info = {"name": name, "args": targs, "ok": result["ok"]}
-            else:
-                reply_text = raw_reply
-
-    t0 = time.time()
-    try:
-        reply_wav = synthesize(reply_text)
-    except Exception:
-        return error_response(500, "tts_failed",
-                              "Speech synthesis failed. Please try again.")
-    t_tts = time.time() - t0
-
-    total_ms = round((time.time() - t_all) * 1000)
-    if transcript:
-        store_session_turn(session_id, transcript, reply_text)
-    record_turn(tool_name=tool_info["name"] if tool_info else None,
-                fallback=fallback, total_ms=total_ms)
-
-    return JSONResponse({
-        "transcript": transcript,
-        "reply_text": reply_text,
-        "tool": tool_info,
-        "audio_b64": base64.b64encode(reply_wav).decode(),
-        "fallback": fallback,
-        "session_id": session_id,
-        "latency_ms": {
-            "convert": round(t_convert * 1000),
-            "stt": round(t_stt * 1000),
-            "llm": round(t_llm * 1000),
-            "tts": round(t_tts * 1000),
-            "total": total_ms,
-        },
-    })
+            continue
+    return False
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "llm": LLM_API_URL, "model": LLM_MODEL,
-            "business": BUSINESS.get("name"),
-            "whisper": os.path.isdir(WHISPER_MODEL),
-            "piper": os.path.exists(PIPER_MODEL)}
+    return {
+        "ok": True,
+        "llm": LLM_API_URL,
+        "llm_reachable": _probe_llm(),
+        "model": LLM_MODEL,
+        "business": BUSINESS.get("name"),
+        "business_config": {
+            "name": BUSINESS.get("name"),
+            "tagline": BUSINESS.get("tagline"),
+            "services": BUSINESS.get("services"),
+            "hours": BUSINESS.get("hours"),
+            "language": BUSINESS.get("language"),
+        },
+        "whisper": os.path.isdir(WHISPER_MODEL),
+        "whisper_model": os.path.basename(WHISPER_MODEL),
+        "piper": os.path.exists(PIPER_MODEL),
+    }
 
 
 @app.get("/api/leads")
@@ -644,6 +764,144 @@ def metrics():
     return {"ok": True, **snap}
 
 
+@app.get("/api/turns")
+def turns(limit: int = 50):
+    rows = read_json_list(METRICS_FILE)
+    recent = rows[-max(1, min(limit, 200)):]
+    totals = [int(r.get("total_ms", 0)) for r in rows if isinstance(r, dict)]
+    return {
+        "ok": True,
+        "count": len(rows),
+        "turns": recent,
+        "min_ms": min(totals) if totals else 0,
+        "max_ms": max(totals) if totals else 0,
+    }
+
+
+@app.get("/api/dograh/status")
+def dograh_status():
+    import dograh_bridge
+    return {"ok": True, **dograh_bridge.probe_dograh()}
+
+
+@app.get("/api/dograh/workflow")
+def dograh_workflow():
+    import dograh_bridge
+    wf = dograh_bridge.build_receptionist_workflow_dict(BUSINESS)
+    return {"ok": True, "workflow": wf}
+
+
+@app.post("/api/dograh/sync")
+def dograh_sync(payload: dict = Body(default=None)):
+    import dograh_bridge
+    api_key = None
+    workflow_id = None
+    if isinstance(payload, dict):
+        api_key = payload.get("api_key")
+        workflow_id = payload.get("workflow_id")
+    try:
+        return dograh_bridge.sync_workflow_to_dograh(
+            BUSINESS, api_key=api_key, workflow_id=workflow_id
+        )
+    except Exception as exc:
+        return error_response(400, "dograh_sync_failed", str(exc))
+
+
+@app.post("/api/dograh/webhook")
+def dograh_webhook(payload: dict = Body(default=None)):
+    """Receive post-call webhook events from Dograh and mirror into local desk logs."""
+    data = payload if isinstance(payload, dict) else {}
+    ts = datetime.now(timezone.utc).isoformat()
+    duration_s = float(data.get("duration") or 0)
+    call_id = str(data.get("call_id") or "")
+    first_name = str(data.get("first_name") or "").strip()
+    append_json(METRICS_FILE, {
+        "ts": ts,
+        "session_id": f"dograh-{call_id}" if call_id else "dograh-call",
+        "source": "dograh_ari_webhook",
+        "transcript": f"[Dograh call #{call_id}] disposition={data.get('call_disposition', 'completed')} duration={duration_s}s",
+        "reply": first_name or "Dograh call completed",
+        "tool": data.get("call_disposition") or "dograh_call",
+        "stt_ms": 0,
+        "llm_ms": 0,
+        "tts_ms": 0,
+        "total_ms": int(round(duration_s * 1000)),
+    })
+    return {"ok": True, "call_id": call_id}
+
+
+@app.get("/v1/models")
+def openai_models():
+    """OpenAI/Speaches-compatible model listing for Dograh local STT/TTS."""
+    return {
+        "object": "list",
+        "data": [
+            {"id": "Systran/faster-distil-whisper-small.en", "object": "model", "owned_by": "local"},
+            {"id": "whisper-1", "object": "model", "owned_by": "local"},
+            {"id": "hexgrad/Kokoro-82M", "object": "model", "owned_by": "local"},
+            {"id": "tts-1", "object": "model", "owned_by": "local"},
+        ],
+    }
+
+
+@app.post("/v1/audio/transcriptions")
+async def openai_transcriptions(
+    file: UploadFile = File(...),
+    model: str = Form(default="whisper-1"),
+    language: str = Form(default="en"),
+    response_format: str = Form(default="json"),
+):
+    """OpenAI/Speaches-compatible STT endpoint backed by local faster-whisper."""
+    raw = await file.read()
+    wav_bytes = raw if raw[:4] == b"RIFF" else convert_to_wav16k(raw)
+    whisper = get_whisper()
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+        f.write(wav_bytes)
+        path = f.name
+    try:
+        lang = (language or BUSINESS.get("language") or "en").strip() or "en"
+        segments, info = whisper.transcribe(path, beam_size=3, language=lang, vad_filter=False)
+        seg_list = list(segments)
+        text = " ".join(s.text.strip() for s in seg_list).strip()
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    if response_format == "verbose_json":
+        return {
+            "task": "transcribe",
+            "language": getattr(info, "language", lang),
+            "duration": float(getattr(info, "duration", 0.0) or 0.0),
+            "text": text,
+            "segments": [
+                {"id": i, "start": float(s.start), "end": float(s.end), "text": s.text.strip()}
+                for i, s in enumerate(seg_list)
+            ],
+        }
+    return {"text": text}
+
+
+@app.post("/v1/audio/speech")
+async def openai_speech(payload: dict = Body(...)):
+    """OpenAI/Speaches-compatible TTS endpoint backed by local Piper TTS (24kHz PCM)."""
+    text = str(payload.get("input") or "").strip()
+    fmt = str(payload.get("response_format") or "pcm").lower()
+    if not text:
+        pcm = np.zeros(0, dtype=np.int16)
+        return Response(content=pcm.tobytes(), media_type="audio/pcm")
+    pcm, _rate = _synthesize_pcm_array(text, target_rate=24000)
+    if fmt == "wav":
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(pcm.tobytes())
+        return Response(content=buf.getvalue(), media_type="audio/wav")
+    return Response(content=pcm.tobytes(), media_type="audio/pcm")
+
+
 @app.get("/")
 def widget():
     return FileResponse(os.path.join(BASE, "widget.html"))
@@ -656,4 +914,6 @@ def dashboard():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8765)
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8765"))
+    uvicorn.run(app, host=host, port=port)

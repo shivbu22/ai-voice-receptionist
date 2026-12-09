@@ -3,607 +3,1777 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sound Desk — AI Voice Receptionist</title>
+<title>Receptionist Command — AI Voice Operations Console</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d0e12'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%232ee06f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --desk: #101114;          /* near-black charcoal studio */
-    --panel: #17181c;         /* desk surface */
-    --panel-2: #1e2025;       /* raised strip */
-    --seam: #2b2d33;          /* hairline seams between desk sections */
-    --ink: #e8e6df;           /* warm off-white print */
-    --muted: #a19d92;         /* lifted one step in round 2 — small print must clear AA on the panel */
-    --signal: #2ee06f;        /* ONE accent: signal green */
-    --signal-dim: #14532d;
+    --desk: #0b0c0f;
+    --desk-deep: #07080a;
+    --panel: #14161c;
+    --panel-2: #191c23;
+    --panel-high: #21252f;
+    --panel-bright: #2c313e;
+    --seam: #262a35;
+    --seam-green: #24573a;
+    --ink: #e8e9ed;
+    --muted: #989ca8;
+    --steel: #c5c9d3;
+    --signal: #2ee06f;
+    --signal-bright: #56fd88;
+    --signal-dim: rgba(46, 224, 111, 0.12);
+    --signal-ink: #041d0d;
+    --amber: #f5b942;
+    --amber-dim: rgba(245, 185, 66, 0.14);
     --alert: #e05252;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    --grot: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+    --alert-soft: #ffb4ab;
+    --alert-dim: rgba(224, 82, 82, 0.14);
+    --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
+
   * { box-sizing: border-box; }
-  html { background: var(--desk); }
+  html { background: var(--desk); color-scheme: dark; }
   body {
     margin: 0;
-    background: var(--desk);
+    min-height: 100dvh;
+    background:
+      radial-gradient(ellipse 65% 45% at 8% 0%, rgba(46, 224, 111, 0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 92% 10%, rgba(245, 185, 66, 0.03) 0%, transparent 55%),
+      var(--desk);
     color: var(--ink);
-    font-family: var(--mono);
+    font-family: var(--body);
     font-size: 14px;
-    line-height: 1.55;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 85% 65% at 50% 15%, black 20%, transparent 90%);
+    z-index: 0;
+  }
+  ::selection { background: var(--signal); color: var(--signal-ink); }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
 
-  /* ---------- Masthead: the desk nameplate strip ---------- */
-  .masthead {
-    display: flex;
-    align-items: stretch;
-    gap: 0;
-    background: var(--panel);
-    border: 1px solid var(--seam);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .onair {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 18px 22px;
-    background: var(--panel-2);
-    border-right: 1px solid var(--seam);
-  }
-  .onair .lamp {
-    width: 13px; height: 13px; border-radius: 50%;
-    background: var(--signal);
-    box-shadow: 0 0 0 3px var(--signal-dim);
-    animation: lamp 2.6s ease-in-out infinite;
-  }
-  @keyframes lamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-  .onair .lamp-word {
-    font-size: 10px; letter-spacing: 0.32em; color: var(--signal);
-    text-transform: uppercase; padding-left: 0.32em;
-  }
-  .mast-main { flex: 1; padding: 18px 24px 16px; min-width: 0; }
-  .kicker {
-    font-size: 10.5px; letter-spacing: 0.28em; text-transform: uppercase;
-    color: var(--muted); margin: 0 0 6px;
-  }
-  .kicker b { color: var(--signal); font-weight: 400; }
-  h1 {
-    font-family: var(--grot);
-    font-weight: 800;
-    font-size: clamp(30px, 5.2vw, 46px);
-    letter-spacing: -0.015em;
-    text-transform: uppercase;
-    line-height: 0.98;
-    margin: 0;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .sub { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; max-width: 52ch; }
-  .sub .who { color: var(--ink); }
-  .mast-side {
-    flex: none;
-    display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 14px;
-    padding: 16px 18px;
-    border-left: 1px solid var(--seam);
-  }
-  .clock {
-    font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: 0.08em;
-    color: var(--ink);
-  }
-  .clock small { display: block; font-size: 9.5px; letter-spacing: 0.26em; color: var(--muted); text-transform: uppercase; text-align: right; }
-
-  /* Tactile square refresh — a desk button, not a pill */
-  .refresh {
-    width: 48px; height: 48px;
-    border-radius: 2px;
-    border: 1px solid var(--seam);
-    border-bottom: 3px solid var(--seam);
-    background: var(--panel-2);
-    color: var(--signal);
-    cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 0;
-  }
-  .refresh:hover { border-color: var(--signal); color: var(--signal); }
-  .refresh:active { transform: scale(0.97); border-bottom-width: 1px; }
-  .refresh:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-  .refresh svg { width: 19px; height: 19px; display: block; }
-  .refresh.spinning svg { animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* ---------- Waveform strip (the desk's live meter bridge) ---------- */
-  .wave-bridge {
-    margin-top: 14px;
-    background: var(--panel);
-    border: 1px solid var(--seam);
-    border-radius: 3px;
-    padding: 12px 18px 10px;
-  }
-  .wave-head {
-    display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--muted);
-    margin-bottom: 8px;
-  }
-  .wave-head .live-word { color: var(--signal); }
-  #wave {
-    display: flex; align-items: stretch; gap: 3px;
-    height: 64px;
-    cursor: crosshair;
-    touch-action: none;
-  }
-  /* Bars are full-height and scale on the compositor — animating height
-     forced a flex relayout of all 56 bars every frame (round-1 jank). */
-  #wave .bar {
-    flex: 1 1 0;
-    min-width: 2px;
-    background: var(--signal);
-    opacity: 0.85;
-    height: 100%;
-    transform: scaleY(0.2);
-    transform-origin: 50% 100%;
-  }
-  #wave .bar.hot { opacity: 1; }
-  ::selection { background: var(--signal-dim); color: var(--ink); }
-  a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-
-  /* ---------- Counter bank: mixing-desk readouts ---------- */
-  .bank {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin-top: 14px;
-    background: var(--panel);
-    border: 1px solid var(--seam);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .channel { padding: 20px 22px 18px; position: relative; }
-  .channel + .channel { border-left: 1px solid var(--seam); }
-  .channel::after {  /* fader slot detail down the right edge */
-    content: ""; position: absolute; top: 14px; bottom: 14px; right: 9px;
-    width: 2px; background: var(--panel-2);
-  }
-  .ch-label {
-    font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted);
-    display: flex; gap: 8px; align-items: center;
-  }
-  .ch-label .ch-no { color: var(--signal); }
-  .num {
-    font-size: 52px; font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1; margin-top: 8px; letter-spacing: 0.01em;
-  }
-  .note { color: var(--muted); font-size: 11.5px; margin-top: 5px; min-height: 17px; }
-
-  /* ---------- Channel switches (tabs) ---------- */
-  .switches {
-    display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; align-items: center;
-  }
-  .switch {
-    position: relative;
-    min-height: 48px; padding: 12px 22px 12px 40px;
-    border-radius: 2px;
-    border: 1px solid var(--seam); border-bottom: 3px solid var(--seam);
-    background: var(--panel);
-    color: var(--muted);
-    font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.18em; text-transform: uppercase;
-    cursor: pointer; text-align: left;
-  }
-  .switch::before {  /* channel lamp */
-    content: ""; position: absolute; left: 16px; top: 50%; margin-top: -4px;
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--panel-2); border: 1px solid var(--seam);
-  }
-  .switch:hover { color: var(--ink); border-color: var(--muted); }
-  .switch:active { transform: scale(0.98); }
-  .switch:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-  .switch.active { color: var(--ink); background: var(--panel-2); border-color: var(--seam); }
-  .switch.active::before { background: var(--signal); border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-dim); }
-  .switch .count { color: var(--signal); letter-spacing: 0.05em; margin-left: 8px; }
-  .switches .hint { margin-left: auto; font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
-
-  /* ---------- Tape log (table) ---------- */
-  .logbox {
-    margin-top: 14px;
-    background: var(--panel);
-    border: 1px solid var(--seam);
-    border-radius: 3px;
-    padding: 6px 22px 10px;
-    min-height: 132px;
-  }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th {
-    text-align: left;
-    font-size: 10px; font-weight: 400;
-    letter-spacing: 0.24em; text-transform: uppercase;
-    color: var(--muted);
-    padding: 14px 14px 10px 0;
+  /* ---------- Top Broadcast Strip ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(14, 16, 21, 0.92);
+    backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--seam);
   }
-  td {
-    padding: 11px 14px 11px 0;
-    border-bottom: 1px solid #222329;
-    vertical-align: top;
-    line-height: 1.45;
+  .topbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 10px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
-  tbody tr { transition: background 120ms ease-out; }
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--signal);
+  }
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 10px;
+    border-left: 1px solid var(--seam);
+  }
+  .top-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-link {
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+    color: var(--muted);
+    border: 1px solid transparent;
+    transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+  .nav-link:hover { color: var(--ink); background: var(--panel-high); }
+  .nav-link.active {
+    color: var(--signal-bright);
+    background: var(--signal-dim);
+    border-color: var(--seam-green);
+  }
+
+  /* ---------- Main 12-Col Command Grid ---------- */
+  .shell {
+    position: relative;
+    z-index: 1;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 24px 56px;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 8px;
+  }
+
+  /* ---------- 1. Command Masthead ---------- */
+  .masthead {
+    grid-column: span 12;
+    padding: 18px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .mast-left { min-width: 0; }
+  .kicker-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .onair-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: var(--signal-dim);
+    border: 1px solid var(--signal);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--signal-bright);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--signal);
+    flex: none;
+  }
+  .dot.pulse { animation: lamp 2s ease-in-out infinite; }
+  .dot.warn { background: var(--amber); animation: none; }
+  .dot.off { background: var(--alert); animation: none; }
+  @keyframes lamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(26px, 3vw, 34px);
+    line-height: 1.06;
+    letter-spacing: -0.028em;
+    color: var(--ink);
+  }
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .tag {
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--steel);
+  }
+  .tag.accent { border-color: var(--seam-green); color: var(--signal-bright); }
+
+  .mast-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .matrix {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .pill.ready { border-color: var(--seam-green); color: var(--ink); }
+  .pill .ms { color: var(--signal-bright); font-weight: 600; }
+
+  .clock {
+    padding: 7px 12px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: none;
+    background: var(--signal);
+    color: var(--signal-ink);
+    text-decoration: none;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .btn-primary:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover { background: var(--signal-bright); }
+  }
+  .btn-primary svg { width: 15px; height: 15px; }
+
+  .btn-hw {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+  }
+  .btn-hw:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-hw:hover { background: var(--panel-bright); border-color: var(--muted); }
+  }
+  .btn-square {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .btn-square svg { width: 16px; height: 16px; color: var(--signal-bright); }
+  .btn-square.spinning svg { animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- 2. Dual Telemetry Stage (7 + 5) ---------- */
+  .stage-scope {
+    grid-column: span 7;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stage-sim {
+    grid-column: span 5;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mod-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mod-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    margin: 0;
+  }
+  .mod-title svg { width: 16px; height: 16px; color: var(--signal-bright); }
+  .scope-controls { display: flex; align-items: center; gap: 8px; }
+  .seg-btn {
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--seam);
+    background: var(--panel-2);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--signal-dim);
+    border-color: var(--seam-green);
+    color: var(--signal-bright);
+  }
+  .dbfs-pill {
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--signal-bright);
+  }
+  .canvas-box {
+    position: relative;
+    height: 184px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    overflow: hidden;
+    cursor: crosshair;
+  }
+  #scopeCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .db-guides {
+    position: absolute;
+    inset: 10px 12px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .db-guides div {
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    display: flex;
+    justify-content: flex-end;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(152, 156, 168, 0.65);
+  }
+  .latency-strip {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .lat-items { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; color: var(--muted); }
+  .lat-items strong { color: var(--signal-bright); font-weight: 600; }
+  .lat-total {
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--signal-dim);
+    border: 1px solid var(--seam-green);
+    color: var(--signal-bright);
+    font-weight: 600;
+  }
+
+  /* ---------- Quick-Test Deck ---------- */
+  .maya-preview {
+    flex: 1;
+    min-height: 118px;
+    padding: 13px 14px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    border-left: 3px solid var(--signal);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .maya-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--signal-bright);
+  }
+  .maya-meta span:last-child { color: var(--muted); }
+  .maya-text {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .tool-toast {
+    display: none;
+    padding: 6px 9px;
+    border-radius: 4px;
+    background: var(--signal-dim);
+    border: 1px solid var(--seam-green);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--signal-bright);
+  }
+  .tool-toast.show { display: block; }
+  .tool-toast.err {
+    background: var(--alert-dim);
+    border-color: var(--alert);
+    color: var(--alert-soft);
+  }
+  .sim-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .ptt-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 11px;
+    border-radius: 4px;
+    background: var(--panel-high);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: none;
+  }
+  .ptt-mini.recording {
+    background: var(--signal);
+    border-color: var(--signal-bright);
+    color: var(--signal-ink);
+  }
+  .sim-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 11px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 13px;
+  }
+  .sim-input:focus { border-color: var(--signal); outline: none; }
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .qchip {
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--seam);
+    color: var(--muted);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: color 140ms ease, border-color 140ms ease;
+  }
+  .qchip:hover { color: var(--ink); border-color: var(--muted); }
+
+  /* ---------- 3. 4-Unit KPI Rack ---------- */
+  .kpi-rack {
+    grid-column: span 12;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .kpi {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .kpi-mid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-val {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 36px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--signal-bright);
+  }
+  .kpi-sub.muted { color: var(--muted); }
+  .bar-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--signal);
+    transition: width 380ms var(--ease-out);
+  }
+  .bar-fill.amber { background: var(--amber); }
+
+  /* ---------- 4. Master Tape Log + Caller Dossier (8 + 4) ---------- */
+  .log-panel {
+    grid-column: span 8;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .dossier-panel {
+    grid-column: span 4;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .log-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--seam);
+  }
+  .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 4px;
+    border: 1px solid var(--seam);
+    background: var(--panel-2);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active {
+    background: var(--panel-high);
+    border-color: var(--signal);
+    color: var(--signal-bright);
+  }
+  .tab-badge {
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--desk-deep);
+    font-size: 10px;
+    color: var(--ink);
+  }
+  .log-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 190px;
+    padding: 8px 11px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 12.5px;
+  }
+  .search-input:focus { border-color: var(--signal); outline: none; }
+  .filter-pills { display: flex; gap: 6px; }
+  .fpill {
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--seam);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .fpill.active {
+    background: var(--signal-dim);
+    border-color: var(--seam-green);
+    color: var(--signal-bright);
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  thead tr {
+    border-bottom: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  th { padding: 9px 10px; font-weight: 500; }
+  tbody tr {
+    border-bottom: 1px solid rgba(38, 42, 53, 0.7);
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  tbody tr:last-child { border-bottom: none; }
   tbody tr:hover { background: var(--panel-2); }
-  tr:last-child td { border-bottom: none; }
-  td.idx { color: var(--signal); font-size: 12px; width: 40px; }
-  td.when { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; width: 168px; }
-  td.phone { white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; width: 148px; letter-spacing: 0.02em; }
-  td.name { color: var(--ink); font-weight: 600; }
-  td.detail { color: var(--muted); }
-  /* Empty tape: a labelled blank reel, not a blank div */
-  .empty {
-    margin: 16px 0 8px;
-    border: 1px dashed var(--seam);
-    padding: 26px 20px 24px;
-    text-align: center;
-    color: var(--muted); font-size: 13px;
-  }
-  .empty .stamp {
+  tbody tr.selected { background: var(--panel-high); }
+  td { padding: 11px 10px; font-size: 12.5px; vertical-align: middle; }
+  td.mono { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  td.name { font-weight: 600; color: var(--ink); }
+  td.phone { font-family: var(--mono); font-size: 12px; color: var(--steel); white-space: nowrap; }
+  .badge {
     display: inline-block;
-    border: 1px solid var(--signal-dim); color: var(--signal);
-    font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
-    padding: 5px 12px 5px calc(12px + 0.3em);
-    margin-bottom: 12px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    border: 1px solid var(--seam);
+    background: var(--desk-deep);
+    color: var(--signal-bright);
   }
-  .empty p { margin: 0 auto; max-width: 44ch; }
+  .badge.amber { border-color: rgba(245, 185, 66, 0.45); color: var(--amber); }
+  .badge.muted { color: var(--muted); }
 
-  .status { color: var(--muted); font-size: 12px; margin-top: 12px; min-height: 19px; letter-spacing: 0.06em; }
-  .status::before { content: "▸ "; color: var(--signal); }
-  .status.error { color: var(--alert); }
-  .status.error::before { color: var(--alert); }
-
-  footer.desk-foot {
-    margin-top: 34px; padding-top: 14px; border-top: 1px solid var(--seam);
-    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-    font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
+  .empty {
+    padding: 36px 16px;
+    text-align: center;
   }
-  footer.desk-foot a { color: var(--muted); }
-  footer.desk-foot a:hover { color: var(--signal); }
+  .empty-stamp {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--seam);
+    background: var(--desk-deep);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .empty p { margin: 10px auto 0; max-width: 44ch; font-size: 12.5px; color: var(--muted); }
 
-  @media (max-width: 720px) {
-    .wrap { padding: 16px 12px 48px; }
-    /* The desk stacks as furniture, not wreckage: ON AIR becomes a
-       horizontal strip across the top instead of a tall slab eating
-       a third of the width. */
-    .masthead { flex-direction: column; }
-    .onair {
-      flex-direction: row; justify-content: flex-start; gap: 10px;
-      padding: 10px 18px;
-      border-right: none; border-bottom: 1px solid var(--seam);
-    }
-    .mast-main { padding: 16px 18px 14px; }
-    h1 { white-space: normal; overflow: visible; text-overflow: clip; font-size: clamp(28px, 9vw, 40px); }
-    .mast-side {
-      border-left: none; border-top: 1px solid var(--seam); width: 100%;
-      flex-direction: row; align-items: center; justify-content: space-between;
-      padding: 12px 18px;
-    }
-    .clock small { text-align: left; }
-    #wave { height: 48px; }
-    .bank { grid-template-columns: repeat(2, 1fr); }
-    .channel { padding: 16px 16px 14px; }
-    .channel:nth-child(3) { border-left: none; }
-    .channel:nth-child(n+3) { border-top: 1px solid var(--seam); }
-    .ch-label { letter-spacing: 0.16em; flex-wrap: wrap; row-gap: 2px; }
-    .num { font-size: 38px; }
-    .logbox { padding: 4px 14px 8px; min-height: 0; }
-    .switches .hint { display: none; }
-    .switch { flex: 1 1 auto; }
+  /* ---------- Caller Dossier ---------- */
+  .dossier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--seam);
+  }
+  .dossier-name {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .phone-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--signal-bright);
+  }
+  .copy-btn {
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--seam);
+    background: var(--panel-2);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--ink); }
+  .dossier-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .dbox {
+    padding: 10px 11px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+  }
+  .dbox-lbl {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .dbox-val {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink);
+    word-break: break-word;
+  }
+  .dbox-val.green { color: var(--signal-bright); }
+  .transcript-box {
+    padding: 11px 12px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--steel);
+    min-height: 76px;
   }
 
-  /* Tape log reflow: under 600px each row becomes a labelled tape
-     entry — no sideways scrolling, no amputated columns. */
-  @media (max-width: 600px) {
-    table, tbody, tr, td { display: block; width: auto; }
-    thead { display: none; }
-    tbody tr { padding: 8px 0 10px; border-bottom: 1px solid var(--seam); }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: none; }
-    td {
-      display: flex; justify-content: space-between; align-items: baseline; gap: 18px;
-      padding: 5px 0; border-bottom: 1px dashed #222329;
-      text-align: right;
-    }
-    td:last-child { border-bottom: none; }
-    td::before {
-      content: attr(data-label);
-      flex: none;
-      font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase;
-      color: var(--muted); padding-top: 2px; text-align: left;
-    }
-    td.idx { width: auto; }
-    td.when, td.phone { width: auto; white-space: normal; }
-    td.detail { max-width: 62%; }
+  /* ---------- 5. Dograh Studio Workflow Rack ---------- */
+  .dograh-rack {
+    grid-column: span 12;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .dograh-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .dograh-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .flow-canvas {
+    padding: 16px;
+    border-radius: 6px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(190px, 1fr));
+    gap: 12px;
+    align-items: center;
+  }
+  .flow-col { display: flex; flex-direction: column; gap: 10px; }
+  .flow-node {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-left: 3px solid var(--signal);
+  }
+  .flow-node.global { border-left-color: var(--amber); }
+  .flow-node.end { border-left-color: var(--steel); }
+  .flow-type {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--signal-bright);
+  }
+  .flow-node.global .flow-type { color: var(--amber); }
+  .flow-node.end .flow-type { color: var(--muted); }
+  .flow-name {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .flow-desc {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.35;
+  }
+  .dograh-sync-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sync-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-input {
+    width: 240px;
+    padding: 7px 10px;
+    border-radius: 4px;
+    background: var(--desk-deep);
+    border: 1px solid var(--seam);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11.5px;
   }
 
+  @media (max-width: 1080px) {
+    .stage-scope, .stage-sim, .log-panel, .dossier-panel { grid-column: span 12; }
+    .kpi-rack { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .shell { padding: 14px 14px 40px; }
+    .topbar-inner { padding: 10px 14px; }
+    .kpi-rack { grid-template-columns: 1fr; }
+    .flow-canvas { grid-template-columns: 1fr; }
+    .key-input { width: 100%; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .onair .lamp { animation: none; }
-    tbody tr { transition: none; }
-    .refresh.spinning svg { animation-duration: 1.6s; }
+    .dot.pulse, .btn-square.spinning svg { animation: none; }
+    * { transition-duration: 0.01ms !important; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header class="masthead">
-    <div class="onair" aria-hidden="true">
-      <div class="lamp"></div>
-      <div class="lamp-word">On Air</div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-lockup">
+      <span class="brand-dot"></span>
+      <span id="brandTitle">Talkback</span>
+      <span class="brand-sub">VOICE OPS COMMAND</span>
     </div>
-    <div class="mast-main">
-      <p class="kicker">Sound desk · <b>AI Voice Receptionist</b> · Owner console</p>
-      <h1 id="businessName">Voice Receptionist</h1>
-      <p class="sub">Every call Maya takes lands on this desk — <span class="who">leads, bookings and fallbacks, straight from the live line.</span></p>
+    <nav class="top-nav">
+      <a class="nav-link" href="/">Talkback Console</a>
+      <a class="nav-link active" href="/dashboard">Sound Desk Dashboard</a>
+      <a class="nav-link" id="dograhNavLink" href="http://127.0.0.1:3010" target="_blank" rel="noopener">Dograh Studio</a>
+    </nav>
+  </div>
+</header>
+
+<main class="shell">
+  <!-- 1. Broadcast Command Masthead -->
+  <section class="card masthead">
+    <div class="mast-left">
+      <div class="kicker-row">
+        <span class="onair-pill"><span class="dot pulse" id="lampDot"></span><span id="lampText">ON AIR</span></span>
+        <span class="kicker" id="deskKicker">PIXALIFIED · VOICE OPS CONSOLE</span>
+      </div>
+      <h1>Receptionist Command</h1>
+      <div class="tags-row" id="bizTags">
+        <span class="tag accent">Local Zero-Cloud Pipeline</span>
+      </div>
     </div>
-    <div class="mast-side">
-      <div class="clock"><span id="clock">--:--:--</span><small>Studio clock</small></div>
-      <button class="refresh" id="refreshBtn" type="button" title="Refresh the desk" aria-label="Refresh dashboard">
+
+    <div class="mast-right">
+      <div class="matrix">
+        <span class="pill" id="pillStt"><span class="dot off"></span><span>Whisper STT</span></span>
+        <span class="pill" id="pillLlm"><span class="dot warn"></span><span>Local LLM</span></span>
+        <span class="pill" id="pillTts"><span class="dot off"></span><span>Piper TTS</span></span>
+        <span class="pill" id="pillDograh"><span class="dot warn"></span><span>Dograh</span></span>
+      </div>
+      <div class="clock tabular" id="clock">00:00:00</div>
+      <a class="btn-primary" href="/">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-          <path d="M21 3v6h-6"></path>
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        </svg>
+        <span>Launch Talkback</span>
+      </a>
+      <button class="btn-hw btn-square" id="refreshBtn" type="button" title="Refresh Telemetry" aria-label="Refresh Telemetry">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
         </svg>
       </button>
     </div>
-  </header>
-
-  <section class="wave-bridge" aria-label="Live line waveform">
-    <div class="wave-head"><span>Line 01 — Incoming voice</span><span class="live-word" id="waveState">Standby</span></div>
-    <div id="wave" role="img" aria-label="Decorative waveform of the receptionist line"></div>
   </section>
 
-  <section class="bank" aria-label="Counters">
-    <div class="channel">
-      <div class="ch-label"><span class="ch-no">CH·01</span> Turns taken</div>
-      <div class="num" id="mCalls">–</div>
-      <div class="note" id="mLatency"></div>
+  <!-- 2. Dual-Module Telemetry Stage -->
+  <section class="card stage-scope">
+    <div class="mod-head">
+      <h2 class="mod-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12h2"/><path d="M6 8v8"/><path d="M10 5v14"/><path d="M14 9v6"/><path d="M18 7v10"/><path d="M22 12h-2"/>
+        </svg>
+        <span>Acoustic Spectrum &amp; Turn Latency</span>
+      </h2>
+      <div class="scope-controls">
+        <button class="seg-btn active" id="modeSpectrum" type="button">Spectrum</button>
+        <button class="seg-btn" id="modeLatency" type="button">Latency Trace</button>
+        <span class="dbfs-pill tabular" id="dbfsReadout">-24.0 dBFS</span>
+      </div>
     </div>
-    <div class="channel">
-      <div class="ch-label"><span class="ch-no">CH·02</span> Leads captured</div>
-      <div class="num" id="mLeads">–</div>
-      <div class="note">Names + numbers, on tape</div>
+
+    <div class="canvas-box" id="canvasBox">
+      <div class="db-guides">
+        <div><span>0 dB</span></div>
+        <div><span>-12 dB</span></div>
+        <div><span>-24 dB</span></div>
+        <div><span>-48 dB</span></div>
+      </div>
+      <canvas id="scopeCanvas"></canvas>
     </div>
-    <div class="channel">
-      <div class="ch-label"><span class="ch-no">CH·03</span> Appointments</div>
-      <div class="num" id="mAppts">–</div>
-      <div class="note">Booked while you were out</div>
-    </div>
-    <div class="channel">
-      <div class="ch-label"><span class="ch-no">CH·04</span> Fallback rate</div>
-      <div class="num" id="mFallback">–</div>
-      <div class="note" id="mFallbackNote"></div>
+
+    <div class="latency-strip">
+      <div class="lat-items tabular">
+        <span>STT <strong id="latStt">— ms</strong></span>
+        <span>·</span>
+        <span>LLM <strong id="latLlm">— ms</strong></span>
+        <span>·</span>
+        <span>TTS <strong id="latTts">— ms</strong></span>
+      </div>
+      <div class="lat-total tabular" id="latTotal">TOTAL — ms</div>
     </div>
   </section>
 
-  <nav class="switches" role="tablist" aria-label="Records">
-    <button class="switch active" id="tabLeads" type="button" role="tab" aria-selected="true">Leads<span class="count" id="leadsCount"></span></button>
-    <button class="switch" id="tabAppts" type="button" role="tab" aria-selected="false">Appointments<span class="count" id="apptsCount"></span></button>
-    <span class="hint">Tape log below</span>
-  </nav>
+  <section class="card stage-sim">
+    <div class="mod-head">
+      <h2 class="mod-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        </svg>
+        <span>Live Quick-Test Deck</span>
+      </h2>
+      <span class="tag accent tabular" id="simSessionTag">SESSION · #OPS</span>
+    </div>
 
-  <section class="logbox" aria-label="Tape log">
+    <div class="maya-preview">
+      <div class="maya-meta">
+        <span id="mayaSender">MAYA · AI RECEPTIONIST</span>
+        <span class="tabular" id="mayaTime">READY</span>
+      </div>
+      <p class="maya-text" id="mayaReply">"Good day, you've reached Pixalified. I'm Maya. Speak via PTT or send a simulated caller turn below."</p>
+      <div class="tool-toast" id="toolToast"></div>
+    </div>
+
+    <form class="sim-form" id="simForm">
+      <button class="ptt-mini" id="pttBtn" type="button">PTT</button>
+      <input class="sim-input" id="simInput" type="text" autocomplete="off" placeholder="Simulate caller turn...">
+      <button class="btn-primary" id="simSend" type="submit">Send</button>
+    </form>
+
+    <div class="quick-chips">
+      <button class="qchip" type="button">Need a website for my business</button>
+      <button class="qchip" type="button">Book appointment tomorrow 5pm</button>
+      <button class="qchip" type="button">Speak to owner</button>
+    </div>
+  </section>
+
+  <!-- 3. 4-Unit Cinematic KPI Rack -->
+  <section class="kpi-rack">
+    <div class="card kpi">
+      <div class="kpi-top"><span>Calls Handled</span><span class="tabular" id="kpiRange">min — / max —</span></div>
+      <div class="kpi-mid">
+        <span class="kpi-val tabular" id="mCalls">0</span>
+        <span class="kpi-sub tabular" id="mLatency">avg turn 0 ms</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="barReliability" style="width: 100%;"></div></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top"><span>Leads Captured</span><span class="kpi-sub tabular" id="mConv">0% conv.</span></div>
+      <div class="kpi-mid">
+        <span class="kpi-val tabular" id="mLeads">0</span>
+        <span class="kpi-sub muted tabular" id="mLeadsNote">0 total</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="barLeads"></div></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top"><span>Appointments Booked</span><span class="tag accent tabular" id="mNextSlot">None</span></div>
+      <div class="kpi-mid">
+        <span class="kpi-val tabular" id="mAppts">0</span>
+        <span class="kpi-sub muted">Confirmed slots</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="barAppts"></div></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-top"><span>Fallback Rate</span><span class="kpi-sub muted tabular" id="mFallbackNote">0 of 0 turns</span></div>
+      <div class="kpi-mid">
+        <span class="kpi-val amber tabular" id="mFallback">0%</span>
+        <span class="kpi-sub muted">Graceful safety net</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill amber" id="barFallback"></div></div>
+    </div>
+  </section>
+
+  <!-- 4. Master Tape Log + Caller Dossier Inspector (8 + 4) -->
+  <section class="card log-panel">
+    <div class="log-header">
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="tabLeads" type="button" role="tab" aria-selected="true">
+          <span>Leads</span><span class="tab-badge tabular" id="leadsCount">0</span>
+        </button>
+        <button class="tab" id="tabAppts" type="button" role="tab" aria-selected="false">
+          <span>Appointments</span><span class="tab-badge tabular" id="apptsCount">0</span>
+        </button>
+        <button class="tab" id="tabTurns" type="button" role="tab" aria-selected="false">
+          <span>Turn Telemetry</span><span class="tab-badge tabular" id="turnsCount">0</span>
+        </button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-hw" id="exportCsvBtn" type="button">Export CSV</button>
+        <button class="btn-hw" id="exportJsonBtn" type="button">JSON</button>
+      </div>
+    </div>
+
+    <div class="log-filters">
+      <input class="search-input" id="searchInput" type="search" placeholder="Filter caller, phone, topic, tool...">
+      <div class="filter-pills">
+        <button class="fpill active" data-filter="all" type="button">All</button>
+        <button class="fpill" data-filter="confirmed" type="button">Tool / Ok</button>
+        <button class="fpill" data-filter="fallback" type="button">Fallback</button>
+      </div>
+    </div>
+
     <div id="tableArea"></div>
   </section>
-  <div class="status" id="status"></div>
 
-  <footer class="desk-foot">
-    <span>Maya on the line · Whisper hears · Piper answers</span>
-    <span><a href="/">Open the talkback widget</a></span>
-  </footer>
+  <aside class="card dossier-panel">
+    <div>
+      <div class="dossier-head">
+        <h2 class="mod-title">Caller Dossier</h2>
+        <span class="badge" id="dossierBadge">READY</span>
+      </div>
+      <div style="margin-top:12px;">
+        <h3 class="dossier-name" id="dossierName">No Caller Selected</h3>
+      </div>
+      <div class="phone-box" style="margin-top:10px;">
+        <span class="tabular" id="dossierPhone">—</span>
+        <button class="copy-btn" id="copyPhoneBtn" type="button">Copy</button>
+      </div>
+      <div class="dossier-grid" style="margin-top:10px;">
+        <div class="dbox">
+          <span class="dbox-lbl">Timestamp</span>
+          <span class="dbox-val tabular" id="dossierTime">—</span>
+        </div>
+        <div class="dbox">
+          <span class="dbox-lbl">Booked Slot / Tool</span>
+          <span class="dbox-val green tabular" id="dossierSlot">—</span>
+        </div>
+      </div>
+      <div class="dbox" style="margin-top:10px;">
+        <span class="dbox-lbl">Primary Interest / Topic</span>
+        <span class="dbox-val" id="dossierTopic">—</span>
+      </div>
+      <div style="margin-top:10px;">
+        <span class="dbox-lbl">Verbatim STT Transcript</span>
+        <div class="transcript-box" id="dossierTranscript">Select any lead, appointment, or turn row from the tape log to inspect its full transcript and metadata.</div>
+      </div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;border-top:1px solid var(--seam);padding-top:10px;">
+      <span id="status">Desk synced</span>
+      <span id="cfgLlm" class="tabular">—</span>
+    </div>
+  </aside>
 
-</div>
+  <!-- 5. Dograh VoiceOps Workflow Integration Rack -->
+  <section class="card dograh-rack">
+    <div class="dograh-head">
+      <div>
+        <h2 class="mod-title">Dograh VoiceOps Workflow Blueprint</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;" id="dograhSummary">
+          Typed ReactFlowDTO call graph generated via dograh-sdk
+        </div>
+      </div>
+      <div class="dograh-meta">
+        <span class="pill" id="dograhSdkBadge"><span class="dot"></span><span>dograh-sdk</span></span>
+        <span class="pill" id="dograhApiBadge"><span class="dot warn"></span><span>Dograh API :8000</span></span>
+        <a class="btn-hw" id="openDograhBtn" href="http://127.0.0.1:3010" target="_blank" rel="noopener">Open Dograh Studio</a>
+        <button class="btn-hw" id="downloadWorkflowBtn" type="button">Export Dograh JSON</button>
+      </div>
+    </div>
+
+    <div class="flow-canvas" id="dograhCanvas"></div>
+
+    <div class="dograh-sync-bar">
+      <span id="dograhSyncStatus">Connect a Dograh API key from localhost:3010 to push this workflow live into Dograh.</span>
+      <form class="sync-form" id="dograhSyncForm">
+        <input class="key-input" id="dograhKeyInput" type="password" placeholder="Optional DOGRAH_API_KEY (sk-...)">
+        <button class="btn-primary" id="dograhSyncBtn" type="submit">Sync to Dograh</button>
+      </form>
+    </div>
+  </section>
+</main>
 
 <script>
-const state = { leads: [], appointments: [], view: "leads" };
-const $ = (id) => document.getElementById(id);
-const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Studio clock */
-function tickClock() {
-  const d = new Date();
-  $("clock").textContent = d.toLocaleTimeString("en-GB", { hour12: false });
-}
-tickClock();
-setInterval(tickClock, 1000);
+  const state = {
+    leads: [],
+    appointments: [],
+    turns: [],
+    view: "leads",
+    filter: "all",
+    selectedKey: null,
+    scopeMode: "spectrum",
+    business: "Pixalified",
+    workflow: null,
+    sessionId: "ops-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+    lastTurnAudio: null,
+  };
+  $("simSessionTag").textContent = "SESSION · #" + state.sessionId;
 
-/* Waveform bridge — ONE primary move: /micro-interactions.
-   Bars breathe on their own; the pointer plays across them like a hand
-   over faders — bars near the cursor rise, the rest settle back. */
-const waveEl = $("wave");
-const BARS = 56;
-const bars = [];
-const base = [];
-(function buildWave() {
-  for (let i = 0; i < BARS; i++) {
-    const b = document.createElement("div");
-    b.className = "bar";
-    // Deterministic tape-like pattern (no random flicker on reload)
-    const v = 0.24 + 0.62 * Math.abs(Math.sin(i * 0.55) * 0.6 + Math.sin(i * 0.17) * 0.4);
-    base.push(v);
-    b.style.transform = "scaleY(" + v.toFixed(3) + ")";
-    waveEl.appendChild(b);
-    bars.push(b);
+  // 1. Live 24h Studio Clock
+  function tickClock() {
+    $("clock").textContent = new Date().toLocaleTimeString("en-GB", { hour12: false });
   }
-})();
-let pointerX = -1;
-waveEl.addEventListener("pointermove", (e) => {
-  const r = waveEl.getBoundingClientRect();
-  pointerX = (e.clientX - r.left) / r.width;
-  $("waveState").textContent = "Live — hand on the desk";
-});
-waveEl.addEventListener("pointerleave", () => {
-  pointerX = -1;
-  $("waveState").textContent = "Standby";
-});
-if (!reduced) {
-  /* Perf discipline (round 2): transform-only updates on the compositor,
-     writes skipped when the value barely moved, and the loop sleeps
-     while the tab is hidden or the bridge is scrolled off-screen. */
-  let waveVisible = true;
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver((es) => { waveVisible = es[0].isIntersecting; }, { threshold: 0.05 }).observe(waveEl);
-  }
-  const lastV = new Array(BARS).fill(-1);
-  (function animateWave(t) {
-    requestAnimationFrame(animateWave);
-    if (document.hidden || !waveVisible) return;
-    const time = (t || 0) / 1000;
-    const centre = pointerX >= 0 ? pointerX * (BARS - 1) : -1;
-    for (let i = 0; i < BARS; i++) {
-      let v = base[i] * (0.82 + 0.18 * Math.sin(time * 1.4 + i * 0.45));
-      if (centre >= 0) {
-        const dist = Math.abs(i - centre);
-        v += Math.max(0, 1 - dist / 7) * 0.55;
-        bars[i].classList.toggle("hot", dist < 3.5);
-      } else if (bars[i].classList.contains("hot")) {
-        bars[i].classList.remove("hot");
-      }
-      v = Math.min(1, v);
-      if (Math.abs(v - lastV[i]) > 0.004) {
-        lastV[i] = v;
-        bars[i].style.transform = "scaleY(" + v.toFixed(3) + ")";
-      }
-    }
-  })(0);
-}
+  tickClock();
+  setInterval(tickClock, 1000);
 
-/* Counter roll-up — readouts settle like a desk counter, fast (<700ms).
-   First load only: on refresh the new figure lands instantly, no re-roll. */
-let firstLoad = true;
-function rollUp(el, target, suffix) {
-  suffix = suffix || "";
-  if (!firstLoad || reduced || typeof target !== "number" || isNaN(target)) {
-    el.textContent = target + suffix;
-    return;
-  }
-  const start = performance.now(), dur = 620;
-  (function step(now) {
-    const p = Math.min(1, (now - start) / dur);
-    const eased = 1 - Math.pow(1 - p, 3);
-    el.textContent = Math.round(target * eased) + suffix;
-    if (p < 1) requestAnimationFrame(step);
-  })(start);
-}
+  // 2. Real-time Canvas Oscilloscope & Latency Trace
+  const canvas = $("scopeCanvas");
+  const ctx = canvas.getContext("2d");
+  const BANDS = 40;
+  const peaks = new Float32Array(BANDS).fill(0.2);
+  const peakHold = new Float32Array(BANDS).fill(0.2);
+  let pointerNorm = -1;
+  let burstEnergy = 0;
 
-function fmtWhen(ts) {
-  if (!ts) return "—";
-  const d = new Date(ts);
-  if (isNaN(d)) return ts;
-  return d.toLocaleString(undefined, {
-    day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(140, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+
+  $("canvasBox").addEventListener("pointermove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    pointerNorm = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   });
-}
+  $("canvasBox").addEventListener("pointerleave", () => { pointerNorm = -1; });
 
-function esc(s) {
-  return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+  $("modeSpectrum").addEventListener("click", () => {
+    state.scopeMode = "spectrum";
+    $("modeSpectrum").classList.add("active");
+    $("modeLatency").classList.remove("active");
+  });
+  $("modeLatency").addEventListener("click", () => {
+    state.scopeMode = "latency";
+    $("modeLatency").classList.add("active");
+    $("modeSpectrum").classList.remove("active");
+  });
 
-/* Indian mobiles read in fives on the tape: 98765 43210.
-   Display only — the stored number is never altered. */
-function fmtPhone(p) {
-  const d = String(p == null ? "" : p).replace(/\D/g, "");
-  if (d.length === 10) return d.slice(0, 5) + " " + d.slice(5);
-  if (d.length === 12 && d.startsWith("91")) return "+91 " + d.slice(2, 7) + " " + d.slice(7);
-  return p;
-}
+  function drawScope(ts) {
+    requestAnimationFrame(drawScope);
+    if (document.hidden) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
 
-function renderTable() {
-  const area = $("tableArea");
-  if (state.view === "leads") {
-    if (!state.leads.length) {
-      area.innerHTML = '<div class="empty"><span class="stamp">Tape empty</span><p>Silence on the tape. No leads yet — when a caller leaves their details, the entry is logged here.</p></div>';
+    if (state.scopeMode === "latency") {
+      const pts = state.turns.slice(-24);
+      if (!pts.length) {
+        ctx.fillStyle = "#989ca8";
+        ctx.font = "12px JetBrains Mono, monospace";
+        ctx.fillText("Run a voice or quick-test turn to plot live STT / LLM / TTS latency.", 16, h / 2);
+        return;
+      }
+      const maxMs = Math.max(100, ...pts.map((p) => Number(p.total_ms || 0)));
+      const padX = 16, padY = 22;
+      const plotW = w - padX * 2;
+      const plotH = h - padY * 2;
+      ctx.strokeStyle = "#2ee06f";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const x = padX + (pts.length === 1 ? plotW / 2 : (idx / (pts.length - 1)) * plotW);
+        const y = padY + plotH - (Number(p.total_ms || 0) / maxMs) * plotH;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      pts.forEach((p, idx) => {
+        const x = padX + (pts.length === 1 ? plotW / 2 : (idx / (pts.length - 1)) * plotW);
+        const y = padY + plotH - (Number(p.total_ms || 0) / maxMs) * plotH;
+        ctx.fillStyle = p.fallback ? "#f5b942" : "#56fd88";
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
       return;
     }
-    const rows = state.leads.slice().reverse().map((l, i) =>
-      `<tr><td class="idx" data-label="#">${String(state.leads.length - i).padStart(2, "0")}</td>` +
-      `<td class="when" data-label="When">${esc(fmtWhen(l.ts))}</td><td class="name" data-label="Name">${esc(l.name)}</td>` +
-      `<td class="phone" data-label="Phone">${esc(fmtPhone(l.phone))}</td><td class="detail" data-label="Interest">${esc(l.interest)}</td></tr>`).join("");
-    area.innerHTML = `<table><caption class="sr-only">Leads captured by the voice receptionist</caption><thead><tr><th>#</th><th>When</th><th>Name</th><th>Phone</th><th>Interest</th></tr></thead><tbody>${rows}</tbody></table>`;
-  } else {
-    if (!state.appointments.length) {
-      area.innerHTML = '<div class="empty"><span class="stamp">Tape empty</span><p>Nothing booked. No appointments yet — bookings Maya makes are logged here.</p></div>';
-      return;
+
+    const t = (ts || 0) / 1000;
+    burstEnergy = Math.max(0, burstEnergy * 0.94);
+    const padX = 14, padB = 12, padT = 16;
+    const gap = 4;
+    const usableW = w - padX * 2;
+    const barW = Math.max(4, (usableW - gap * (BANDS - 1)) / BANDS);
+    const maxH = h - padB - padT;
+    let framePeak = 0;
+
+    for (let i = 0; i < BANDS; i++) {
+      const freqShape = 0.32 + 0.45 * Math.sin(i * 0.24 + t * 1.9) * Math.cos(i * 0.11 - t * 1.1);
+      const env = Math.max(0.12, Math.abs(freqShape) + burstEnergy * (0.45 * Math.sin(i * 0.5 + t * 6) + 0.45));
+      let val = reduced ? 0.28 + 0.25 * Math.abs(Math.sin(i * 0.4)) : env;
+      if (pointerNorm >= 0) {
+        const dist = Math.abs(i / (BANDS - 1) - pointerNorm);
+        val += Math.max(0, 1 - dist * 5) * 0.45;
+      }
+      val = Math.min(0.98, Math.max(0.08, val));
+      peaks[i] = peaks[i] * 0.75 + val * 0.25;
+      peakHold[i] = Math.max(peaks[i], peakHold[i] - 0.005);
+      if (peaks[i] > framePeak) framePeak = peaks[i];
+
+      const x = padX + i * (barW + gap);
+      const bh = peaks[i] * maxH;
+      const y = h - padB - bh;
+      ctx.fillStyle = peaks[i] > 0.86 ? "#e05252" : (peaks[i] > 0.72 ? "#f5b942" : "#2ee06f");
+      ctx.fillRect(x, y, barW, bh);
+
+      const py = h - padB - peakHold[i] * maxH - 3;
+      ctx.fillStyle = "#56fd88";
+      ctx.fillRect(x, py, barW, 2);
     }
-    const rows = state.appointments.slice().reverse().map((a, i) =>
-      `<tr><td class="idx" data-label="#">${String(state.appointments.length - i).padStart(2, "0")}</td>` +
-      `<td class="when" data-label="Received">${esc(fmtWhen(a.ts))}</td><td class="name" data-label="Name">${esc(a.name)}</td>` +
-      `<td class="phone" data-label="Phone">${esc(fmtPhone(a.phone))}</td><td data-label="Booked for">${esc(a.when)}</td><td class="detail" data-label="Topic">${esc(a.topic)}</td></tr>`).join("");
-    area.innerHTML = `<table><caption class="sr-only">Appointments booked by the voice receptionist</caption><thead><tr><th>#</th><th>Received</th><th>Name</th><th>Phone</th><th>Booked for</th><th>Topic</th></tr></thead><tbody>${rows}</tbody></table>`;
+    $("dbfsReadout").textContent = (-44 + framePeak * 40).toFixed(1) + " dBFS";
   }
-}
+  requestAnimationFrame(drawScope);
 
-function setView(view) {
-  state.view = view;
-  $("tabLeads").classList.toggle("active", view === "leads");
-  $("tabAppts").classList.toggle("active", view === "appointments");
-  $("tabLeads").setAttribute("aria-selected", view === "leads" ? "true" : "false");
-  $("tabAppts").setAttribute("aria-selected", view === "appointments" ? "true" : "false");
-  renderTable();
-}
+  // 3. Formatting & Helpers
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fmtWhen(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts);
+    if (isNaN(d)) return ts;
+    return d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  function fmtPhone(p) {
+    const d = String(p == null ? "" : p).replace(/\D/g, "");
+    if (d.length === 10) return "+91 " + d.slice(0, 5) + " " + d.slice(5);
+    if (d.length === 12 && d.startsWith("91")) return "+91 " + d.slice(2, 7) + " " + d.slice(7);
+    return p || "—";
+  }
+  function setPill(id, ok, text, warnOnly) {
+    const el = $(id);
+    el.className = ok ? "pill ready" : "pill";
+    el.querySelector(".dot").className = ok ? "dot" : (warnOnly ? "dot warn" : "dot off");
+    el.querySelector("span:last-child").textContent = text;
+  }
 
-async function getJSON(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(url + " returned " + r.status);
-  return r.json();
-}
+  function updateDossier(row, kind) {
+    if (!row) return;
+    $("dossierName").textContent = row.name || (row.tool ? "Turn · " + row.tool : "Voice Turn");
+    $("dossierPhone").textContent = row.phone ? fmtPhone(row.phone) : "No phone attached";
+    $("dossierTime").textContent = fmtWhen(row.ts);
+    $("dossierSlot").textContent = row.when || row.tool || (row.fallback ? "Fallback" : "Conversational");
+    $("dossierTopic").textContent = row.interest || row.topic || (row.tool ? "Tool: " + row.tool : "General inquiry");
+    $("dossierTranscript").textContent = row.transcript || "(No transcript stored for this record)";
+    const badge = $("dossierBadge");
+    if (row.fallback) {
+      badge.textContent = "FALLBACK";
+      badge.className = "badge amber";
+    } else if (kind === "appointments" || row.when) {
+      badge.textContent = "CONFIRMED";
+      badge.className = "badge";
+    } else {
+      badge.textContent = "CAPTURED";
+      badge.className = "badge";
+    }
+  }
 
-async function load() {
-  const btn = $("refreshBtn");
-  const status = $("status");
-  btn.classList.add("spinning");
-  status.className = "status";
-  status.textContent = "Rolling tape…";
-  try {
-    const [health, metrics, leads, appts] = await Promise.all([
-      getJSON("/api/health"),
-      getJSON("/api/metrics"),
-      getJSON("/api/leads"),
-      getJSON("/api/appointments")
-    ]);
-    if (health.business) $("businessName").textContent = health.business;
+  // 4. Table Rendering (Leads / Appointments / Turn Telemetry)
+  function renderTable() {
+    const area = $("tableArea");
+    const q = $("searchInput").value.trim().toLowerCase();
+    const v = state.view;
 
-    const turns = metrics.turns || 0;
-    const fallbacks = metrics.fallbacks || 0;
-    state.leads = leads.leads || [];
-    state.appointments = appts.appointments || [];
+    let source = v === "leads" ? state.leads : (v === "appointments" ? state.appointments : state.turns);
+    if (!source.length) {
+      const msg = v === "leads"
+        ? "No leads yet. Use the Live Quick-Test Deck or Talkback to capture a caller."
+        : (v === "appointments"
+          ? "No appointments booked yet. Confirmed slots will appear here."
+          : "No turns recorded yet. Every STT/LLM/TTS turn logs its timing here.");
+      area.innerHTML = `<div class="empty"><span class="empty-stamp">Tape Empty</span><p>${msg}</p></div>`;
+      return;
+    }
 
-    rollUp($("mCalls"), turns);
-    rollUp($("mLeads"), leads.count != null ? leads.count : state.leads.length);
-    rollUp($("mAppts"), appts.count != null ? appts.count : state.appointments.length);
-    rollUp($("mFallback"), turns ? Math.round((fallbacks / turns) * 100) : 0, "%");
-    $("mFallbackNote").textContent = turns
-      ? fallbacks + " of " + turns + " turns used the spoken fallback"
-      : "No turns yet";
-    $("mLatency").textContent = metrics.avg_total_latency_ms
-      ? "Avg " + (metrics.avg_total_latency_ms / 1000).toFixed(1) + "s per turn"
-      : "";
-    $("leadsCount").textContent = state.leads.length ? state.leads.length : "";
-    $("apptsCount").textContent = state.appointments.length ? state.appointments.length : "";
+    let rows = source.map((row, i) => ({ row, idx: i + 1, key: v + "-" + i })).reverse();
+    if (state.filter === "confirmed") {
+      rows = rows.filter(({ row }) => v === "turns" ? !!row.tool : !row.fallback);
+    } else if (state.filter === "fallback") {
+      rows = rows.filter(({ row }) => !!row.fallback);
+    }
+    if (q) {
+      rows = rows.filter(({ row }) => JSON.stringify(row).toLowerCase().includes(q));
+    }
 
-    status.textContent = "Desk updated " + new Date().toLocaleTimeString("en-GB", { hour12: false });
+    if (!rows.length) {
+      area.innerHTML = '<div class="empty"><span class="empty-stamp">No Matches</span><p>No records match your search or status filter.</p></div>';
+      return;
+    }
+
+    if (!state.selectedKey || !rows.some((r) => r.key === state.selectedKey)) {
+      state.selectedKey = rows[0].key;
+      updateDossier(rows[0].row, v);
+    }
+
+    if (v === "leads") {
+      const body = rows.map(({ row, key }) => `
+        <tr data-key="${esc(key)}" class="${key === state.selectedKey ? "selected" : ""}">
+          <td class="name">${esc(row.name)}</td>
+          <td class="phone tabular">${esc(fmtPhone(row.phone))}</td>
+          <td>${esc(row.interest || "—")}</td>
+          <td class="mono tabular">${esc(fmtWhen(row.ts))}</td>
+          <td><span class="badge">Captured</span></td>
+        </tr>`).join("");
+      area.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Caller</th><th>Mobile (IN)</th><th>Interest</th><th>Timestamp</th><th>Status</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    } else if (v === "appointments") {
+      const body = rows.map(({ row, key }) => `
+        <tr data-key="${esc(key)}" class="${key === state.selectedKey ? "selected" : ""}">
+          <td class="name">${esc(row.name)}</td>
+          <td class="phone tabular">${esc(fmtPhone(row.phone))}</td>
+          <td>${esc(row.topic || "—")}</td>
+          <td><span class="badge">${esc(row.when || "Scheduled")}</span></td>
+          <td class="mono tabular">${esc(fmtWhen(row.ts))}</td>
+        </tr>`).join("");
+      area.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Caller</th><th>Mobile (IN)</th><th>Topic</th><th>Booked For</th><th>Received</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    } else {
+      const body = rows.map(({ row, idx, key }) => {
+        const st = row.stages || {};
+        const statusCls = row.fallback ? "badge amber" : (row.tool ? "badge" : "badge muted");
+        const statusTxt = row.fallback ? "Fallback" : (row.tool || "Reply");
+        return `
+        <tr data-key="${esc(key)}" class="${key === state.selectedKey ? "selected" : ""}">
+          <td class="mono tabular">#${String(idx).padStart(2, "0")}</td>
+          <td>${esc((row.transcript || "(silent / text)").slice(0, 48))}</td>
+          <td><span class="${statusCls}">${esc(statusTxt)}</span></td>
+          <td class="mono tabular">${st.stt ?? "—"} / ${st.llm ?? "—"} / ${st.tts ?? "—"} ms</td>
+          <td class="mono tabular">${row.total_ms ?? 0} ms</td>
+        </tr>`;
+      }).join("");
+      area.innerHTML = `<div class="table-wrap"><table><thead><tr><th>#</th><th>Transcript</th><th>Outcome</th><th>STT / LLM / TTS</th><th>Total</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+
+    area.querySelectorAll("tbody tr").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        const k = tr.getAttribute("data-key");
+        const found = rows.find((r) => r.key === k);
+        if (found) {
+          state.selectedKey = k;
+          updateDossier(found.row, v);
+          renderTable();
+        }
+      });
+    });
+  }
+
+  function renderDograhWorkflow(wf) {
+    if (!wf || !Array.isArray(wf.nodes)) return;
+    state.workflow = wf;
+    const cols = [[], [], [], []];
+    wf.nodes.forEach((n) => {
+      const x = (n.position && n.position.x) || 0;
+      if (x < 200) cols[0].push(n);
+      else if (x < 550) cols[1].push(n);
+      else if (x < 850) cols[2].push(n);
+      else cols[3].push(n);
+    });
+    const container = $("dograhCanvas");
+    container.innerHTML = cols.map((group) => `
+      <div class="flow-col">
+        ${group.map((n) => {
+          const cls = n.type === "globalNode" ? "global" : (n.type === "endCall" ? "end" : "");
+          const prompt = (n.data && (n.data.greeting || n.data.prompt || n.data.endpoint_url)) || "";
+          return `<div class="flow-node ${cls}">
+            <div class="flow-type">${esc(n.type)}</div>
+            <div class="flow-name">${esc((n.data && n.data.name) || n.type)}</div>
+            <div class="flow-desc">${esc(prompt.slice(0, 96))}${prompt.length > 96 ? "…" : ""}</div>
+          </div>`;
+        }).join("")}
+      </div>`).join("");
+  }
+
+  async function getJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url + " -> " + r.status);
+    return r.json();
+  }
+
+  async function load() {
+    const btn = $("refreshBtn");
+    btn.classList.add("spinning");
+    try {
+      const [health, metrics, leads, appts, turnsRes, dgStatus, dgWf] = await Promise.all([
+        getJSON("/api/health"),
+        getJSON("/api/metrics"),
+        getJSON("/api/leads"),
+        getJSON("/api/appointments"),
+        getJSON("/api/turns?limit=60"),
+        getJSON("/api/dograh/status"),
+        getJSON("/api/dograh/workflow"),
+      ]);
+
+      const biz = health.business || "Pixalified";
+      state.business = biz;
+      $("brandTitle").textContent = biz;
+      $("deskKicker").textContent = `${biz.toUpperCase()} · VOICE OPS CONSOLE`;
+      $("cfgLlm").textContent = `${health.llm || "—"} (${health.model || "—"})`;
+
+      const cfg = health.business_config || {};
+      const tags = [];
+      if (cfg.hours) tags.push(`<span class="tag accent">${esc(cfg.hours)}</span>`);
+      if (Array.isArray(cfg.services)) {
+        cfg.services.forEach((s) => tags.push(`<span class="tag">${esc(s)}</span>`));
+      }
+      if (cfg.tagline) tags.push(`<span class="tag">${esc(cfg.tagline)}</span>`);
+      $("bizTags").innerHTML = tags.join("") || '<span class="tag accent">Local Zero-Cloud Pipeline</span>';
+
+      setPill("pillStt", !!health.whisper, "Whisper " + (health.whisper_model || "STT"));
+      setPill("pillLlm", !!health.llm_reachable, health.llm_reachable ? "LLM Live" : "LLM Fallback", true);
+      setPill("pillTts", !!health.piper, "Piper TTS");
+      setPill("pillDograh", !!dgStatus.api_reachable, dgStatus.api_reachable ? "Dograh Live" : "Dograh Ready", true);
+
+      setPill("dograhSdkBadge", !!dgStatus.sdk_installed, "dograh-sdk " + (dgStatus.sdk_version || ""));
+      setPill("dograhApiBadge", !!dgStatus.api_reachable, dgStatus.api_reachable ? "Dograh API Online" : "Dograh API Standby", true);
+      if (dgStatus.ui_url) {
+        $("dograhNavLink").href = dgStatus.ui_url;
+        $("openDograhBtn").href = dgStatus.ui_url;
+      }
+
+      state.leads = leads.leads || [];
+      state.appointments = appts.appointments || [];
+      state.turns = turnsRes.turns || [];
+
+      const turnCnt = metrics.turns || 0;
+      const fallbacks = metrics.fallbacks || 0;
+      const leadCnt = leads.count != null ? leads.count : state.leads.length;
+      const apptCnt = appts.count != null ? appts.count : state.appointments.length;
+      const fbPct = turnCnt ? Math.round((fallbacks / turnCnt) * 100) : 0;
+      const convPct = turnCnt ? ((leadCnt / turnCnt) * 100).toFixed(1) : "0";
+
+      $("mCalls").textContent = turnCnt;
+      $("mLatency").textContent = `avg turn ${metrics.avg_total_latency_ms || 0} ms`;
+      $("kpiRange").textContent = `min ${turnsRes.min_ms || 0} / max ${turnsRes.max_ms || 0} ms`;
+      $("barReliability").style.width = `${Math.max(8, 100 - fbPct)}%`;
+
+      $("mLeads").textContent = leadCnt;
+      $("mConv").textContent = `${convPct}% conv.`;
+      $("mLeadsNote").textContent = `${leadCnt} captured`;
+      $("barLeads").style.width = `${Math.min(100, Math.max(leadCnt ? 12 : 0, Number(convPct)))}%`;
+
+      $("mAppts").textContent = apptCnt;
+      $("mNextSlot").textContent = state.appointments.length
+        ? (state.appointments[state.appointments.length - 1].when || "Booked")
+        : "None";
+      $("barAppts").style.width = `${Math.min(100, apptCnt * 18)}%`;
+
+      $("mFallback").textContent = `${fbPct}%`;
+      $("mFallbackNote").textContent = `${fallbacks} of ${turnCnt} turns`;
+      $("barFallback").style.width = `${Math.min(100, fbPct)}%`;
+
+      $("leadsCount").textContent = leadCnt;
+      $("apptsCount").textContent = apptCnt;
+      $("turnsCount").textContent = state.turns.length;
+
+      if (state.turns.length) {
+        const last = state.turns[state.turns.length - 1];
+        const st = last.stages || {};
+        $("latStt").textContent = (st.stt ?? 0) + " ms";
+        $("latLlm").textContent = (st.llm ?? 0) + " ms";
+        $("latTts").textContent = (st.tts ?? 0) + " ms";
+        $("latTotal").textContent = "TOTAL " + (last.total_ms ?? 0) + " ms";
+      }
+
+      if (dgWf && dgWf.workflow) renderDograhWorkflow(dgWf.workflow);
+      $("status").textContent = "Synced " + new Date().toLocaleTimeString("en-GB", { hour12: false });
+      renderTable();
+    } catch (_) {
+      $("status").textContent = "Sync error — check server";
+    } finally {
+      btn.classList.remove("spinning");
+    }
+  }
+
+  // 5. Embedded Quick-Test Deck (Text Turn + PTT Audio Turn)
+  function playB64Wav(b64) {
+    if (!b64) return;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }))).play().catch(() => {});
+  }
+
+  function applyQuickTurnResult(d) {
+    burstEnergy = 1.0;
+    $("mayaReply").textContent = `"${d.reply_text}"`;
+    $("mayaSender").textContent = d.fallback ? "MAYA · FALLBACK" : "MAYA · AI RECEPTIONIST";
+    $("mayaTime").textContent = new Date().toLocaleTimeString("en-GB", { hour12: false });
+    const toast = $("toolToast");
+    if (d.tool) {
+      toast.className = d.tool.ok ? "tool-toast show" : "tool-toast show err";
+      toast.textContent = `${d.tool.name.toUpperCase()} · ${d.tool.ok ? "SAVED" : "REJECTED"}`;
+    } else {
+      toast.className = "tool-toast";
+    }
+    if (d.latency_ms) {
+      $("latStt").textContent = (d.latency_ms.stt ?? 0) + " ms";
+      $("latLlm").textContent = (d.latency_ms.llm ?? 0) + " ms";
+      $("latTts").textContent = (d.latency_ms.tts ?? 0) + " ms";
+      $("latTotal").textContent = "TOTAL " + (d.latency_ms.total ?? 0) + " ms";
+    }
+    playB64Wav(d.audio_b64);
+    load();
+  }
+
+  async function runQuickText(text) {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    $("simSend").disabled = true;
+    try {
+      const r = await fetch("/api/text-turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean, session_id: state.sessionId }),
+      });
+      const d = await r.json();
+      if (r.ok && !d.error) applyQuickTurnResult(d);
+    } finally {
+      $("simSend").disabled = false;
+    }
+  }
+
+  $("simForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("simInput").value;
+    $("simInput").value = "";
+    runQuickText(val);
+  });
+  document.querySelectorAll(".qchip").forEach((c) => c.addEventListener("click", () => runQuickText(c.textContent)));
+
+  let rec = null, chunks = [], streamRef = null;
+  $("pttBtn").addEventListener("click", async () => {
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    try {
+      streamRef = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = [];
+      rec = new MediaRecorder(streamRef);
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        $("pttBtn").classList.remove("recording");
+        $("pttBtn").textContent = "PTT";
+        if (streamRef) { streamRef.getTracks().forEach((t) => t.stop()); streamRef = null; }
+        const fd = new FormData();
+        fd.append("audio", new Blob(chunks, { type: (rec && rec.mimeType) || "audio/webm" }), "desk.webm");
+        fd.append("session_id", state.sessionId);
+        const r = await fetch("/api/turn", { method: "POST", body: fd });
+        const d = await r.json();
+        if (r.ok && !d.error) applyQuickTurnResult(d);
+      };
+      rec.start();
+      $("pttBtn").classList.add("recording");
+      $("pttBtn").textContent = "STOP";
+      burstEnergy = 0.8;
+    } catch (err) {
+      $("mayaReply").textContent = "Microphone blocked: " + err.message;
+    }
+  });
+
+  // 6. Tabs, Filters, Copy, Export, Dograh Sync
+  function setTab(v) {
+    state.view = v;
+    state.selectedKey = null;
+    [["tabLeads", "leads"], ["tabAppts", "appointments"], ["tabTurns", "turns"]].forEach(([id, key]) => {
+      const active = key === v;
+      $(id).classList.toggle("active", active);
+      $(id).setAttribute("aria-selected", String(active));
+    });
     renderTable();
-  } catch (err) {
-    status.className = "status error";
-    status.textContent = "Line down — could not load data from the server. Is the receptionist running?";
-  } finally {
-    btn.classList.remove("spinning");
-    firstLoad = false;
   }
-}
+  $("tabLeads").addEventListener("click", () => setTab("leads"));
+  $("tabAppts").addEventListener("click", () => setTab("appointments"));
+  $("tabTurns").addEventListener("click", () => setTab("turns"));
 
-$("tabLeads").addEventListener("click", () => setView("leads"));
-$("tabAppts").addEventListener("click", () => setView("appointments"));
-$("refreshBtn").addEventListener("click", load);
-load();
+  document.querySelectorAll(".fpill").forEach((p) => {
+    p.addEventListener("click", () => {
+      state.filter = p.getAttribute("data-filter");
+      document.querySelectorAll(".fpill").forEach((x) => x.classList.toggle("active", x === p));
+      renderTable();
+    });
+  });
+
+  $("searchInput").addEventListener("input", renderTable);
+  $("refreshBtn").addEventListener("click", load);
+
+  $("copyPhoneBtn").addEventListener("click", () => {
+    const val = $("dossierPhone").textContent;
+    if (val && val !== "—" && navigator.clipboard) {
+      navigator.clipboard.writeText(val);
+      $("copyPhoneBtn").textContent = "Copied";
+      setTimeout(() => { $("copyPhoneBtn").textContent = "Copy"; }, 1200);
+    }
+  });
+
+  function downloadFile(name, content, mime) {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  $("exportCsvBtn").addEventListener("click", () => {
+    const v = state.view;
+    const rows = v === "leads" ? state.leads : (v === "appointments" ? state.appointments : state.turns);
+    const cell = (x) => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"';
+    const lines = rows.map((r) => [r.ts, r.name || "", r.phone || "", r.interest || r.topic || r.tool || "", r.when || r.total_ms || "", r.transcript || ""].map(cell).join(","));
+    downloadFile(`pixalified_${v}.csv`, ["Timestamp,Name,Phone,TopicOrTool,SlotOrMs,Transcript"].concat(lines).join("\n"), "text/csv;charset=utf-8;");
+  });
+
+  $("exportJsonBtn").addEventListener("click", () => {
+    const v = state.view;
+    const rows = v === "leads" ? state.leads : (v === "appointments" ? state.appointments : state.turns);
+    downloadFile(`pixalified_${v}.json`, JSON.stringify(rows, null, 2), "application/json");
+  });
+
+  $("downloadWorkflowBtn").addEventListener("click", () => {
+    if (state.workflow) downloadFile("dograh_receptionist_workflow.json", JSON.stringify(state.workflow, null, 2), "application/json");
+  });
+
+  $("dograhSyncForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("dograhSyncBtn");
+    btn.disabled = true;
+    $("dograhSyncStatus").textContent = "Syncing workflow via dograh-sdk...";
+    try {
+      const r = await fetch("/api/dograh/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: $("dograhKeyInput").value.trim() || null }),
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        $("dograhSyncStatus").textContent = `Synced workflow #${d.workflow_id} (${d.name}) to Dograh.`;
+      } else {
+        $("dograhSyncStatus").textContent = (d.error && d.error.message) || "Dograh sync requires a valid API key.";
+      }
+    } catch (err) {
+      $("dograhSyncStatus").textContent = "Sync error: " + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  setInterval(() => { if (!document.hidden) load(); }, 15000);
+  load();
+})();
 </script>
 </body>
 </html>

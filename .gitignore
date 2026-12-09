@@ -2,6 +2,10 @@ venv/
 models/
 leads.json
 *.wav
+*.pyc
+*.pyo
+*.tmp
+.env
 __pycache__/
 appointments.json
 metrics.json
